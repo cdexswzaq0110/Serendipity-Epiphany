@@ -24,6 +24,9 @@
 | [L0014](0014-one-shot-destruction-needs-a-gate-not-a-rule.md) | 一次就毀掉使用者工作的動作，要用閘擋，不能靠規則文字 | 護欄, hooks, 使用者工作 | useful | 0 |
 | [L0015](0015-hook-output-cp950-on-zh-tw-windows.md) | 會被別的程式讀輸出的腳本，要自己把 stdout 設成 UTF-8 | hooks, windows, 編碼 | useful | 0 |
 | [L0016](0016-branch-from-the-remote-not-the-local-clone.md) | 開分支要從遠端的預設分支開，不是從本機那份 | git, 分支, 基準, 整合 | useful | 0 |
+| [L0017](0017-a-test-task-is-not-a-project.md) | 測試題不是作品：替使用者寫材料，每一條都要追到出處 | 對外材料, 出處, 證據等級 | useful | 0 |
+| [L0018](0018-a-cli-spawned-inside-an-agent-session-inherits-its-login.md) | 從 agent session 裡啟動的 CLI，會繼承宿主的環境與登入方式 | 環境, 子程序, 登入 | useful | 0 |
+| [L0019](0019-one-working-example-is-not-an-evaluation.md) | 一個成功的例子不是評估：先驗評分器，再量「自稱完成卻失敗」 | 評估, agent, 基準線 | useful | 0 |
 
 跨專案的教訓在全域帳本（`python .claude/tools/lessons.py list`），目前 1 則：G0001（源自 L0005）。
 
@@ -45,7 +48,7 @@
 
 ## 統計
 
-- 現行：16 則（其中 1 則 `corrected`：L0008，由 L0010 取代，內容保留）
+- 現行：19 則（其中 1 則 `corrected`：L0008，由 L0010 取代，內容保留）
 - 通過 VALIDATE：1 則（L0010，2026-09-23 第一次被實際用上並抓到錯）
-- 距離下次回顧：4 則（滿 20 則觸發）
+- 距離下次回顧：1 則（滿 20 則觸發）
 - `no-trigger`（沒填失效條件）：0 則

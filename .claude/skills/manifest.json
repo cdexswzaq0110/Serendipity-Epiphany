@@ -1,23 +1,30 @@
 {
   "schema_version": 1,
-  "bundle_version": "2.1.0",
+  "bundle_version": "2.2.0",
   "source_repo": "https://github.com/cdexswzaq0110/Serendipity-Epiphany.git",
-  "source_commit": "2c5b75e9858e27e64ea847aaf4001cc959979016",
-  "source_dirty": true,
+  "source_commit": "92d3cf31016439e7e581bf857d669f1ac6f323e1",
   "layout": "flat",
   "skipped": [],
   "files": [
     {
       "path": "INDEX.md",
-      "sha256": "b93a21dc4b03e2230946e143c8aeb814a184b3dc904948281bd9b9518709d09e"
+      "sha256": "fca2f05c5b373578818d1c5838de8ffb1f84e30f6d6717f208f603db836337b4"
     },
     {
       "path": "VERSION",
-      "sha256": "c89b87c262e9d5ffd20e73aac74a1772adcc9f5a21682cc33adcf5086e5fef5c"
+      "sha256": "c4a2383a03bdb6739d16a0e24058e4b9c7da4e63d203e0be2f448868cc03c530"
     },
     {
       "path": "se-acquire/SKILL.md",
       "sha256": "97668de849641289ea9149a6f966ff41ee2b96ed5f37c0bfce13016733ae2e1a"
+    },
+    {
+      "path": "se-agent-eval/SKILL.md",
+      "sha256": "a4949f3a84c01155f46ec56886071a5cad892f22f3bdd2e95b8c47e8e22f75a2"
+    },
+    {
+      "path": "se-agent-eval/references/worked-example.md",
+      "sha256": "045ce6050605dbc5c8fb11acd1725847715bee5bf0a1e01709d203a31ecdc16e"
     },
     {
       "path": "se-bootstrap/SKILL.md",
@@ -109,7 +116,7 @@
     },
     {
       "path": "se-preflight/SKILL.md",
-      "sha256": "89aa471003d66c179e25e2d94e5912b6537893f3eabc012647d6966a4c5c483d"
+      "sha256": "f2db3c19a438cf44bbc2b758c1cb57d03f3bb70603c3bd687af77b4363a997d7"
     },
     {
       "path": "se-problem-definition/SKILL.md",
@@ -189,7 +196,7 @@
     },
     {
       "path": "se-technical-design/SKILL.md",
-      "sha256": "b766a1e47329008b77f44d93ce5874f6f0599760defecc441de9ca2c1ef3938a"
+      "sha256": "a02e5237c9bd8fbfeea035543f27aa40b14029eaf0c9fcfe7ff1d64207580818"
     },
     {
       "path": "se-technical-design/references/data-layer.md",
