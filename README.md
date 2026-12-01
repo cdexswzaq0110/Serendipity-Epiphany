@@ -66,7 +66,7 @@ bash templates/_meta/bootstrap_check.sh .
 claude --plugin-dir "/path/to/Serendipity — Epiphany"
 ```
 
-拿到 25 個 skill（核心 9 個＋延伸 16 個）＋ 14 個 agent ＋ 8 道 hook，名稱前綴 `serendipity-epiphany:`。
+拿到 26 個 skill（核心 9 個＋延伸 17 個）＋ 14 個 agent ＋ 8 道 hook，名稱前綴 `serendipity-epiphany:`。
 **拿不到 `rules/`**——常駐面是專案層的東西，plugin 帶不了。【2.1.0 未重測 plugin 載入；2026-09-23 實測 20 skills／14 agents 已確認】
 
 Windows：
@@ -132,7 +132,7 @@ AGENTS.md                  # 非 Claude Code agent（Codex、Gemini CLI…）的
 ├── RUNBOOK.md             # 四種執行路徑（A 直接執行／B 規劃／C 探索／D 蒐證）
 ├── ABLATION.md            # 常駐規則消融紀錄與失敗證據
 ├── rules/           (7)   # 6 條常駐＋維護契約（paths: 改動配置時才載入）
-├── skills/         (25)   # 同步產物（flat）：核心 9 個＋延伸 16 個，按需載入；來源在根目錄 skills/
+├── skills/         (26)   # 同步產物（flat）：核心 9 個＋延伸 17 個，按需載入；來源在根目錄 skills/
 ├── skill-candidates/     # se-acquire 習得的候選，不自動載入，過閘才升級
 ├── tools/                # 能力自我模型、跨專案帳本、skill 升級閘、斷點續跑、經驗採礦
 ├── agents/         (14)   # Thread / Process 執行模板
@@ -351,7 +351,7 @@ Dev 與 QA 被大幅改變；**其餘八層幾乎沒變，因為那些是「定�
 
 ---
 
-## Skills（25 個 Coroutine）
+## Skills（26 個 Coroutine）
 
 ### 通用能力
 
@@ -369,6 +369,7 @@ Dev 與 QA 被大幅改變；**其餘八層幾乎沒變，因為那些是「定�
 | 進入程式實作 | `se-minimal-implementation` |
 | Debug、定位 Root Cause | `se-debug` |
 | 變更完成，需要規格與品質兩次審查 | 先 `se-spec-review`，通過後 `se-quality-review` |
+| 要宣稱 prompt／agent 流程「比較好」、為 AI 功能建評估或回歸門檻 | `se-agent-eval` |
 | **要做任務分解、執行派發與平行協調** | **`se-scheduling`** |
 | **從零啟動專案、盤點缺哪個角色的產出** | **`se-sdlc`** |
 | 外部工具、MCP、CLI 或環境能力不確定 | `se-preflight` |

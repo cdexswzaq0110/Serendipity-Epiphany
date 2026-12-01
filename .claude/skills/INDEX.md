@@ -21,6 +21,7 @@ Skills 是 **Coroutine 庫**——任務語意命中才載入，不無條件常�
 | 專案詞彙混亂、AI 一直用錯名詞 | `se-context-language` | 只是「讀 CONTEXT.md 拿詞彙」不需要載入它，那是一行提示 |
 | 要寫程式 | `se-minimal-implementation` | 先問這件事需不需要模型，再爬最小實作階梯；過度工程審查與 `DEBT:` 債務帳在它的 `references/minimal-change.md` |
 | 有 bug、測試失敗、行為異常 | `se-debug` | 不是先猜著改——先要可重現的失敗 |
+| 要宣稱 prompt、agent 流程或模型「比較好」「準確率多少」、要為 AI 功能建測試集或回歸門檻 | `se-agent-eval` | 不是 `se-spec-review`——那是審一次變更；eval 是用固定題目、隱藏評分器、重跑 k 次比較做法。也不是 `se-ml-lifecycle`——那管監督式模型的切分與 leakage |
 | 變更完成要審查 | 先 `se-spec-review`，規格全部通過才 `se-quality-review` | 兩次分開做、品質審查不看規格審查的結論；不是 `se-minimal-implementation` 的自查——審查要碰到交付物本身 |
 | 要任務分解、派發、管平行、處理卡住的並行 | `se-scheduling` | 不是 `se-design`——design 產切片，scheduling 派切片 |
 | 外部 CLI／MCP／API 不確定能不能用 | `se-preflight` | |

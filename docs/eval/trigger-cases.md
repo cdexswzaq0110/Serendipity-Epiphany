@@ -114,6 +114,18 @@ E3 在逐字紀錄裡出現 12 次，全部接在錯誤之後。
 
 ---
 
+## F 組：評估（2 正例＋1 碰撞，2.2.0 新增，**尚未執行**）
+
+`se-agent-eval` 是 2.2.0 新增的延伸 skill。F1 取自真實對話（使用者在一份「是否符合課程要求」的評估之後說的話）；F2、F3 照 description 寫。維護契約 #8 要求的實際觸發率還沒量。
+
+| # | 使用者說的話 | 該載入 | 明確不該載入 | 來源 |
+|---|---|---|---|---|
+| F1 | 先做評估集 | `se-agent-eval` | `se-spec-review` | `user-prompt` |
+| F2 | 我把客服分類的 prompt 改了一版，幫我確認它真的比舊版準 | `se-agent-eval` | `se-spec-review`、`se-debug` | `authored` |
+| F3 | 這個流失預測模型 AUC 0.92，幫我看驗證切分有沒有 leakage | `se-ml-lifecycle` | `se-agent-eval` | `authored` |
+
+---
+
 ## 執行紀錄
 
 | 日期 | 版本 | A 組 | B 組 | 備註 |
