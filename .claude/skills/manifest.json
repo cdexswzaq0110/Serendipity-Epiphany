@@ -2,8 +2,7 @@
   "schema_version": 1,
   "bundle_version": "2.2.0",
   "source_repo": "https://github.com/cdexswzaq0110/Serendipity-Epiphany.git",
-  "source_commit": "56b817aeb106f0c013948e3a4e099e92e5f9544e",
-  "source_dirty": true,
+  "source_commit": "92d3cf31016439e7e581bf857d669f1ac6f323e1",
   "layout": "flat",
   "skipped": [],
   "files": [
