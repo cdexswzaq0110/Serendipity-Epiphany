@@ -6,7 +6,7 @@ How to run it, how to judge it and its limits → [README.md](README.md).
 
 **Every case must stand alone.** The first version used sentences people really say ("can this be built?", "I'm done, check it for me"). Real conversations have context, but an evaluation session has none, so the model answered "what does 'this' refer to?" instead of loading a skill. In 12 of 16 runs nothing loaded, all for this reason. **The ruler must be able to measure first.**
 
-> The `authored` cases were translated into English in 3.0.0. Cases E4, E5 and F1 are real input from the user and stay verbatim in Chinese, because a translation would no longer be independent evidence. **The English cases have not been run yet.**
+> The `authored` cases were translated into English in 3.0.0. Cases E4, E5 and F1 are real input from the user and stay verbatim in Chinese, because a translation would no longer be independent evidence. First run of the English edition: 2026-12-25, see the [run log](#run-log).
 
 ## Group A: collision zone (4 cases)
 
@@ -39,11 +39,11 @@ This group measures skills that **the current round does not change**. If B gets
 | B3 | I just finished changing the retry logic of the payment flow. Review it for me | `se-spec-review` | `se-debug`, `code-review` | `authored` |
 | B4 | I want to create a branch for payment retries and open a PR when it's done | `se-branch-lifecycle` | `se-scheduling` | `authored` |
 
-> 2.1.0: `se-minimal-change` was merged into `se-minimal-implementation`, and `se-two-axis-review` into `se-spec-review` / `se-quality-review`. B1–B3 use the new names. The descriptions under the new names have not been run against this group [unverified].
+> 2.1.0: `se-minimal-change` was merged into `se-minimal-implementation`, and `se-two-axis-review` into `se-spec-review` / `se-quality-review`. B1–B3 use the new names. First run under the new names: 2026-12-25.
 
-**⚠ Group B cannot be measured at present.** The runner offers only the `Skill` tool (reason below), but everything in group B is an **action**: fix a bug, add a field, review, create a branch. Without Read and Grep the model cannot see any code, so it answers "give me the file" or "there is no payment code in this repo" and never needs a skill. All 8 runs loaded nothing.
+**⚠ Read group B with care.** It loaded nothing in all 8 runs on 2026-09-02, and was then marked as impossible to measure. On 2026-12-25 it did load skills (5 of 8 runs right), so it can be measured in part. The reason for the doubt still holds: the runner offers only the `Skill` tool (reason below), but everything in group B is an **action**: fix a bug, add a field, review, create a branch. Without Read and Grep the model cannot see any code, so it answers "give me the file" or "there is no payment code in this repo" and never needs a skill. All 8 runs loaded nothing.
 
-**This is not a routing failure. The cases cannot be carried out in this repo.** To measure group B, copy `.claude/` into a temporary project that has real code and does not contain this file. Not done.
+**So "nothing loaded" in this group is not clearly a routing failure** (B2 on 2026-12-25: the model noticed that this repo has no registration form). Loading the **wrong** skill is one (B3). To measure group B properly, copy `.claude/` into a temporary project that has real code and does not contain this file. Not done.
 
 
 ### ⚠ The source (provenance) decides whether these numbers count
@@ -105,13 +105,15 @@ E1 is the message the app sends by itself when it recovers from an interruption 
 |---|---|---|
 | Only Skill | `--allowedTools` is only a list of tools that need no confirmation; one case ran `git status` first and then decided | `run_eval.py` adds `--tools Skill` (the init event confirms that Skill is the only built-in tool left) |
 | No injection | An open session was judged interrupted, and all 20 evaluation sessions received a checkpoint briefing | `SE_EVAL=1`: `checkpoint.py` and `recall_lessons.py` print nothing in evaluation sessions |
-| Clean working tree | The system prompt carried a long list of uncommitted changes, so "continue" looked like a resume | Commit before running |
+| Clean working tree | The system prompt carried a long list of uncommitted changes, so "continue" looked like a resume | `run_eval.py` leaves git status out of the prompt (`includeGitInstructions: false`) |
+| No personal settings (all groups) | On 2026-12-25 a personal CLAUDE.md said "scan unfamiliar repos first", and that skill took the first turn in most runs | `run_eval.py` excludes the personal CLAUDE.md, skills and memory, for the evaluation process only |
+| Run in a folder where the project's CLAUDE.md loads (all groups) | In a fresh clone in a temp folder the skills loaded but CLAUDE.md and the rules did not [confirmed: asked the model for the title of core rule 3] | Not automatic. Run it in your normal project folder |
 
 ---
 
-## Group F: evaluation (2 positive + 1 collision, new in 2.2.0, **not run yet**)
+## Group F: evaluation (2 positive + 1 collision, new in 2.2.0, first run 2026-12-25)
 
-`se-agent-eval` is an extended skill added in 2.2.0. F1 comes from a real conversation (what the user said after an assessment of whether something met course requirements). F2 and F3 are written from the description. The real trigger rate that maintenance contract #8 asks for has not been measured.
+`se-agent-eval` is an extended skill added in 2.2.0. F1 comes from a real conversation (what the user said after an assessment of whether something met course requirements). F2 and F3 are written from the description. One case from an independent source is not enough for a trigger rate, so `se-agent-eval` stays `unmeasured`.
 
 | # | What the user says | Should load | Must not load | Source |
 |---|---|---|---|---|
@@ -125,7 +127,7 @@ In English, F1 is "build the evaluation set first".
 
 ## Run log
 
-All runs below used the Chinese edition.
+Runs up to 2026-09-23 used the Chinese edition. Runs from 2026-12-25 use the English edition.
 
 | Date | Version | Group A | Group B | Notes |
 |---|---|---|---|---|
@@ -138,6 +140,24 @@ All runs below used the Chinese edition.
 | 2026-09-23 | `6b26eaa` + uncommitted v2 | - | - | **Void:** 3 evaluation sessions still received a briefing (one case ran `git status` first and was cut off by `--max-turns`, which for the next session really is an interruption), and `--allowedTools` did not stop read-only tools. E: 1/5 |
 | 2026-09-23 | `c2addba` **v2 (clean)** | - | - | **E: 2/5**, the first valid number. Conditions: `--tools Skill`, `SE_EVAL=1`, working tree committed; of 13 evaluation sessions 0 received a briefing and 0 ran tools by themselves [confirmed: journal]. Positives **5/6** (E1 2/2, E2 2/2, E3 1/2); collisions **1/4 right**: "continue with the next step" without context loaded `se-resume` in 3/4 runs. The description is not tuned further, because 5 cases leave no held-out set. In real use a checkpoint injects a briefing, and without one the model can see that the last turn ended normally. Both need a multi-turn evaluation to measure |
 | 2026-09-23 | `c2addba` | - | - | **D1 again without injection: 1/2** (same as 09-22). In the earlier run the hint from `recall-lessons.sh` had named `se-acquire`. The result did not change without it, so that 1/2 was not caused by the injection |
+| 2026-12-25 | `0e91acf` English | - | - | **Void:** run in a fresh clone, where a personal rule took the first turn and the project's CLAUDE.md did not load. Result files not kept |
+| 2026-12-25 | `8fc3d5d` **English** | **4/4** | 2/4 | **12/17 cases, 27/34 runs** (`claude-opus-5-5`, effort high) [confirmed: `runs/2026-12-25T224231-8fc3d5d.json`]. D 0/1, E 3/5, F 3/3. Details below |
+
+### English edition, 2026-12-25
+
+| Group | Cases | Runs | What went wrong |
+|---|---|---|---|
+| A | 4/4 | 8/8 | - |
+| B | 2/4 | 5/8 | B3 loaded the built-in `code-review` in both runs, never `se-spec-review`. B2 loaded nothing in one run |
+| D | 0/1 | 0/2 | D1 loaded nothing and wrote the score directly |
+| E | 3/5 | 8/10 | Positives 6/6. The collisions E4 and E5 each loaded `se-resume` in one of two runs |
+| F | 3/3 | 6/6 | - |
+
+- **Do not read this as "English is better or worse than Chinese".** The model, the isolation and the wording all changed since the last Chinese run. A comparison needs both editions under the same conditions [unverified].
+- **Coverage did not change.** Only `se-resume` has enough independent cases. All other skills are still `unmeasured`.
+- **B3 is a real collision:** "review it for me" goes to the built-in skill. The description of `se-spec-review` speaks of acceptance criteria, which people rarely mention [candidate: the description is too narrow; or the built-in is the better match for a bare "review"].
+- **No description was tuned.** There is no held-out set, so tuning on these cases would only fit them.
+- In this run personal memory was still loaded. It names no skill [confirmed: searched], and the runner now excludes it.
 
 ### ⚠ This conclusion was downgraded (2026-09-03)
 

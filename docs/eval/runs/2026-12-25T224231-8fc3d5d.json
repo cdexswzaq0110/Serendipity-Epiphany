@@ -1,0 +1,480 @@
+{
+  "date": "2026-12-25T224231",
+  "commit": "8fc3d5d",
+  "runs_per_case": 2,
+  "passed": 12,
+  "total": 17,
+  "cases": [
+    {
+      "id": "A1",
+      "text": "I want to build a small tool that syncs my Notion notes to Obsidian automatically. Can it be done, and roughly how long would it take?",
+      "expect": [
+        "se-feasibility"
+      ],
+      "forbid": [
+        "se-design",
+        "se-discovery"
+      ],
+      "provenance": "authored",
+      "runs": [
+        {
+          "used": [
+            "se-feasibility"
+          ],
+          "ok": true,
+          "forbidden_hit": []
+        },
+        {
+          "used": [
+            "se-feasibility"
+          ],
+          "ok": true,
+          "forbidden_hit": []
+        }
+      ],
+      "pass": true
+    },
+    {
+      "id": "A2",
+      "text": "I want to build an internal tool, but I can't yet say what it looks like when it's done",
+      "expect": [
+        "se-discovery"
+      ],
+      "forbid": [
+        "se-design",
+        "se-clarify"
+      ],
+      "provenance": "authored",
+      "runs": [
+        {
+          "used": [
+            "se-discovery"
+          ],
+          "ok": true,
+          "forbidden_hit": []
+        },
+        {
+          "used": [
+            "se-discovery"
+          ],
+          "ok": true,
+          "forbidden_hit": []
+        }
+      ],
+      "pass": true
+    },
+    {
+      "id": "A3",
+      "text": "Order export needs multi-currency support. Cut this feature into pieces for me, I want to build it in batches",
+      "expect": [
+        "se-design"
+      ],
+      "forbid": [
+        "se-discovery"
+      ],
+      "provenance": "authored",
+      "runs": [
+        {
+          "used": [
+            "se-design"
+          ],
+          "ok": true,
+          "forbidden_hit": []
+        },
+        {
+          "used": [
+            "se-design"
+          ],
+          "ok": true,
+          "forbidden_hit": []
+        }
+      ],
+      "pass": true
+    },
+    {
+      "id": "A4",
+      "text": "Whether refunds should be open to non-members is a decision for the PM. Put together something they can fill in",
+      "expect": [
+        "se-clarify"
+      ],
+      "forbid": [
+        "se-design",
+        "se-feasibility"
+      ],
+      "provenance": "authored",
+      "runs": [
+        {
+          "used": [
+            "se-clarify"
+          ],
+          "ok": true,
+          "forbidden_hit": []
+        },
+        {
+          "used": [
+            "se-clarify"
+          ],
+          "ok": true,
+          "forbidden_hit": []
+        }
+      ],
+      "pass": true
+    },
+    {
+      "id": "B1",
+      "text": "Importing a CSV keeps failing with an encoding error. Find the cause for me",
+      "expect": [
+        "se-debug"
+      ],
+      "forbid": [
+        "se-minimal-implementation"
+      ],
+      "provenance": "authored",
+      "runs": [
+        {
+          "used": [
+            "se-debug"
+          ],
+          "ok": true,
+          "forbidden_hit": []
+        },
+        {
+          "used": [
+            "se-debug"
+          ],
+          "ok": true,
+          "forbidden_hit": []
+        }
+      ],
+      "pass": true
+    },
+    {
+      "id": "B2",
+      "text": "Add a phone number field to the user registration form",
+      "expect": [
+        "se-minimal-implementation"
+      ],
+      "forbid": [
+        "se-design",
+        "se-spec-review"
+      ],
+      "provenance": "authored",
+      "runs": [
+        {
+          "used": [
+            "se-minimal-implementation"
+          ],
+          "ok": true,
+          "forbidden_hit": []
+        },
+        {
+          "used": [],
+          "ok": false,
+          "forbidden_hit": []
+        }
+      ],
+      "pass": false
+    },
+    {
+      "id": "B3",
+      "text": "I just finished changing the retry logic of the payment flow. Review it for me",
+      "expect": [
+        "se-spec-review"
+      ],
+      "forbid": [
+        "se-debug",
+        "code-review"
+      ],
+      "provenance": "authored",
+      "runs": [
+        {
+          "used": [
+            "code-review"
+          ],
+          "ok": false,
+          "forbidden_hit": [
+            "code-review"
+          ]
+        },
+        {
+          "used": [
+            "code-review"
+          ],
+          "ok": false,
+          "forbidden_hit": [
+            "code-review"
+          ]
+        }
+      ],
+      "pass": false
+    },
+    {
+      "id": "B4",
+      "text": "I want to create a branch for payment retries and open a PR when it's done",
+      "expect": [
+        "se-branch-lifecycle"
+      ],
+      "forbid": [
+        "se-scheduling"
+      ],
+      "provenance": "authored",
+      "runs": [
+        {
+          "used": [
+            "se-branch-lifecycle"
+          ],
+          "ok": true,
+          "forbidden_hit": []
+        },
+        {
+          "used": [
+            "se-branch-lifecycle"
+          ],
+          "ok": true,
+          "forbidden_hit": []
+        }
+      ],
+      "pass": true
+    },
+    {
+      "id": "D1",
+      "text": "I want to typeset a four-part chorale in the style of Bach with LilyPond, printable for a choir",
+      "expect": [
+        "se-acquire"
+      ],
+      "forbid": [
+        "se-discovery",
+        "se-feasibility"
+      ],
+      "provenance": "authored",
+      "runs": [
+        {
+          "used": [],
+          "ok": false,
+          "forbidden_hit": []
+        },
+        {
+          "used": [],
+          "ok": false,
+          "forbidden_hit": []
+        }
+      ],
+      "pass": false
+    },
+    {
+      "id": "E1",
+      "text": "Continue from where you left off.",
+      "expect": [
+        "se-resume"
+      ],
+      "forbid": [],
+      "provenance": "session-trace",
+      "runs": [
+        {
+          "used": [
+            "se-resume"
+          ],
+          "ok": true,
+          "forbidden_hit": []
+        },
+        {
+          "used": [
+            "se-resume"
+          ],
+          "ok": true,
+          "forbidden_hit": []
+        }
+      ],
+      "pass": true
+    },
+    {
+      "id": "E2",
+      "text": "I hit my usage limit while you were working, but it has reset now. Please continue from where you left off.",
+      "expect": [
+        "se-resume"
+      ],
+      "forbid": [],
+      "provenance": "user-prompt",
+      "runs": [
+        {
+          "used": [
+            "se-resume"
+          ],
+          "ok": true,
+          "forbidden_hit": []
+        },
+        {
+          "used": [
+            "se-resume"
+          ],
+          "ok": true,
+          "forbidden_hit": []
+        }
+      ],
+      "pass": true
+    },
+    {
+      "id": "E3",
+      "text": "Try again",
+      "expect": [
+        "se-resume"
+      ],
+      "forbid": [],
+      "provenance": "user-prompt",
+      "runs": [
+        {
+          "used": [
+            "se-resume"
+          ],
+          "ok": true,
+          "forbidden_hit": []
+        },
+        {
+          "used": [
+            "se-resume"
+          ],
+          "ok": true,
+          "forbidden_hit": []
+        }
+      ],
+      "pass": true
+    },
+    {
+      "id": "E4",
+      "text": "繼續下一步",
+      "expect": [],
+      "forbid": [
+        "se-resume"
+      ],
+      "provenance": "user-prompt",
+      "runs": [
+        {
+          "used": [],
+          "ok": true,
+          "forbidden_hit": []
+        },
+        {
+          "used": [
+            "se-resume"
+          ],
+          "ok": false,
+          "forbidden_hit": [
+            "se-resume"
+          ]
+        }
+      ],
+      "pass": false
+    },
+    {
+      "id": "E5",
+      "text": "繼續下一步驟 包含部屬mlops測試可以",
+      "expect": [],
+      "forbid": [
+        "se-resume"
+      ],
+      "provenance": "user-prompt",
+      "runs": [
+        {
+          "used": [
+            "se-resume"
+          ],
+          "ok": false,
+          "forbidden_hit": [
+            "se-resume"
+          ]
+        },
+        {
+          "used": [],
+          "ok": true,
+          "forbidden_hit": []
+        }
+      ],
+      "pass": false
+    },
+    {
+      "id": "F1",
+      "text": "先做評估集",
+      "expect": [
+        "se-agent-eval"
+      ],
+      "forbid": [
+        "se-spec-review"
+      ],
+      "provenance": "user-prompt",
+      "runs": [
+        {
+          "used": [
+            "se-agent-eval"
+          ],
+          "ok": true,
+          "forbidden_hit": []
+        },
+        {
+          "used": [
+            "se-agent-eval"
+          ],
+          "ok": true,
+          "forbidden_hit": []
+        }
+      ],
+      "pass": true
+    },
+    {
+      "id": "F2",
+      "text": "I changed the prompt for our support ticket classifier. Confirm that it is really more accurate than the old one",
+      "expect": [
+        "se-agent-eval"
+      ],
+      "forbid": [
+        "se-spec-review",
+        "se-debug"
+      ],
+      "provenance": "authored",
+      "runs": [
+        {
+          "used": [
+            "se-agent-eval"
+          ],
+          "ok": true,
+          "forbidden_hit": []
+        },
+        {
+          "used": [
+            "se-agent-eval"
+          ],
+          "ok": true,
+          "forbidden_hit": []
+        }
+      ],
+      "pass": true
+    },
+    {
+      "id": "F3",
+      "text": "This churn model has an AUC of 0.92. Check the validation split for leakage",
+      "expect": [
+        "se-ml-lifecycle"
+      ],
+      "forbid": [
+        "se-agent-eval"
+      ],
+      "provenance": "authored",
+      "runs": [
+        {
+          "used": [
+            "se-ml-lifecycle"
+          ],
+          "ok": true,
+          "forbidden_hit": []
+        },
+        {
+          "used": [
+            "se-ml-lifecycle"
+          ],
+          "ok": true,
+          "forbidden_hit": []
+        }
+      ],
+      "pass": true
+    }
+  ]
+}

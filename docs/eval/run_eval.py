@@ -173,12 +173,13 @@ def run_dispatch_probe(timeout):
     return dispatch_groups(raw), max_batch(raw)
 
 
-# Measure this repo, not the person running it. A personal CLAUDE.md or skill can win the routing: on 2026-12-25 a
+# Measure this repo, not the person running it. A personal CLAUDE.md, skill or memory can win the routing: on 2026-12-25 a
 # personal rule "scan unfamiliar repos first" took the first turn in most runs. Git status is left out because
 # uncommitted files make "continue" look like a resume. This applies to the evaluation process only.
 ISOLATE = ["--setting-sources", "project", "--settings", json.dumps({
     "claudeMdExcludes": [(Path.home() / ".claude" / "CLAUDE.md").as_posix()],
     "includeGitInstructions": False,
+    "autoMemoryEnabled": False,
 })]
 
 

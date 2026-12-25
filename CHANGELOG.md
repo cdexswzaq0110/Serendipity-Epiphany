@@ -25,12 +25,14 @@ Fixed along the way:
 - Outdated numbers in the documents (always-on lines, skills, agents) were corrected.
 - `docs/eval/run_eval.py` ignored group F of the trigger cases, so it could never be run. It is now parsed.
 - `run_eval.py` recognized only "Not logged in". An expired login or a usage limit would have been scored as FAIL. It now stops without scoring.
+- `run_eval.py` also measured the person running it. It now leaves out the personal CLAUDE.md, skills, memory and git status.
 - `capabilities.py` listed some blocking hooks as "always". It now shows their real mode.
 - The version in `.claude-plugin/plugin.json` had stayed at 2.1.0. It now matches `skills/VERSION`.
 
 Not verified:
 
-- The trigger rate of the English descriptions (maintenance contract #8).
+- A trigger rate for most skills. The English cases were run once: **12/17 cases, 27/34 runs** ([run log](docs/eval/trigger-cases.md#run-log)). Only `se-resume` has enough independent cases to count. Known miss: "review it for me" loads the built-in `code-review`, not `se-spec-review`.
+- Whether the English descriptions trigger better or worse than the Chinese ones. That needs both editions under the same conditions.
 - The end-to-end benchmark. All numbers in the README and `docs/eval/` were measured with the Chinese edition.
 
 `docs/eval/runs/*.json` is raw evidence and is kept unchanged, so parts of it are in Chinese. A few test cases also keep Chinese input on purpose, to check UTF-8 handling on Windows.
