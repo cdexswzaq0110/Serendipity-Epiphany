@@ -173,6 +173,15 @@ def run_dispatch_probe(timeout):
     return dispatch_groups(raw), max_batch(raw)
 
 
+# Measure this repo, not the person running it. A personal CLAUDE.md or skill can win the routing: on 2026-12-25 a
+# personal rule "scan unfamiliar repos first" took the first turn in most runs. Git status is left out because
+# uncommitted files make "continue" look like a resume. This applies to the evaluation process only.
+ISOLATE = ["--setting-sources", "project", "--settings", json.dumps({
+    "claudeMdExcludes": [(Path.home() / ".claude" / "CLAUDE.md").as_posix()],
+    "includeGitInstructions": False,
+})]
+
+
 def run_case(case, timeout):
     proc = subprocess.run(
         # Only Skill, deliberately without Read/Grep: the cases live in the repo being tested, and with
@@ -181,7 +190,7 @@ def run_case(case, timeout):
         # Only --tools really limits it to Skill. --allowedTools is just the list that runs without asking,
         # and read-only Bash/Read still work: on 2026-09-23 one case ran git status, saw a dirty tree, then decided.
         ["claude", "-p", case["text"], "--output-format", "stream-json",
-         "--verbose", "--max-turns", "2", "--tools", "Skill", "--allowedTools", "Skill"],
+         "--verbose", "--max-turns", "2", "--tools", "Skill", "--allowedTools", "Skill", *ISOLATE],
         cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8",
         errors="replace", timeout=timeout, shell=(sys.platform == "win32"),
         # SE_EVAL: hooks that inject context (recall at start, checkpoint briefing) stay silent in evaluation sessions.
