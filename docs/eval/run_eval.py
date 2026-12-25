@@ -10,8 +10,8 @@ Usage:
     python docs/eval/run_eval.py --only A        # only group A
     python docs/eval/run_eval.py --parse-only <file.jsonl>   # check the parsing logic
 
-Required: the claude CLI, installed and logged in (`claude login`). Without a login every case answers
-"Not logged in". This program notices that and stops instead of counting it as a FAIL.
+Required: the claude CLI, installed and logged in (`claude auth login`). If the model never answers (no login,
+expired login, usage limit), this program stops instead of counting it as a FAIL.
 """
 import argparse
 import json
@@ -98,13 +98,15 @@ def skills_used(stream):
         except ValueError:
             continue
         if d.get("type") == "assistant":
+            if d.get("error"):  # expired login, usage limit...: the model never answered, so this is not a routing result
+                refused = d["error"]
             for b in d.get("message", {}).get("content", []):
                 if b.get("type") == "tool_use" and b.get("name") == "Skill":
                     name = (b.get("input") or {}).get("skill")
                     if name:
                         used.append(name)
                 elif b.get("type") == "text" and "Not logged in" in (b.get("text") or ""):
-                    refused = True
+                    refused = "not logged in"
     return used, refused
 
 
@@ -212,7 +214,7 @@ def main():
     if args.parse_only:
         raw = Path(args.parse_only).read_text(encoding="utf-8")
         used, refused = skills_used(raw)
-        print("skills:", used, "| not-logged-in:", refused)
+        print("skills:", used, "| refused:", refused)
         groups = dispatch_groups(raw)
         batch = max_batch(raw)
         print("dispatch groups:", groups or "(none)",
@@ -284,7 +286,8 @@ def main():
         for i in range(args.runs):
             used, refused = run_case(c, args.timeout)
             if refused:
-                print("The claude CLI is not logged in. Run `claude login` first, then run this program again.", file=sys.stderr)
+                print(f"The claude CLI got no answer from the model ({refused}). Nothing was scored. "
+                      "For a login problem run `claude auth login`, then run this program again.", file=sys.stderr)
                 return 3
             ok, bad = judge(c, used)
             runs.append({"used": used, "ok": ok, "forbidden_hit": bad})

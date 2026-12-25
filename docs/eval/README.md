@@ -20,11 +20,11 @@ python docs/eval/run_eval.py
 
 Each case opens its own headless session (`claude -p`). The runner extracts the real `Skill` calls, compares them with "should load / should not load", and writes the result to `runs/<time>-<sha>.json`.
 
-**Required: the `claude` CLI, installed and logged in.** Without a login the program notices and stops instead of counting "not logged in" as a FAIL:
+**Required: the `claude` CLI, installed and logged in.** If the model never answers (no login, expired login, usage limit), the program stops instead of counting a FAIL:
 
 ```bash
 npm install -g @anthropic-ai/claude-code
-claude login
+claude auth login
 ```
 
 Common options: `--list` (only show the parsed cases) · `--runs 1` (quick version) · `--only A` (only the collision group).

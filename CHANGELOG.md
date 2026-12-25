@@ -6,6 +6,16 @@
 
 Why a major version: every skill `description` was rewritten, and the description decides when a skill triggers. If you need the Chinese text, stay on 2.2.0.
 
+**Not only a translation: the content of some references changed.** In `se-technical-design` and `se-system-design` (they share the same reference files):
+
+- Retry only when repeating is safe. The Chinese text said to retry every timeout and 5xx.
+- New: four classes of write, "at least once or at most once", and late success (a payment confirmed after its reservation expired).
+- New in estimation: formulas, peak factors, rough limits for one node and sizing a waiting room.
+- Data layer: the fixed threshold of about 50 TiB for sharding is gone. The conditions are now "tuning is exhausted" plus size, write rate or region.
+- `se-system-design/SKILL.md` was restructured into three modes.
+
+Two smaller additions: the table of splits that `se-ml-lifecycle` referred to but never had, and the five evidence grades inside the `se-feasibility` reference, so it can be read without the rules.
+
 Fixed along the way:
 
 - `templates/_meta/bootstrap_check.sh` could never pass. It required exactly 6 rule files when there are 7, and it counted table rows in `CONTEXT.md` while the template uses `**Term**:` entries. It now checks the six always-on rules by name and counts defined terms.
@@ -14,6 +24,8 @@ Fixed along the way:
 - Several places used "Process" where the text meant a ticket or a node. The original meaning is restored.
 - Outdated numbers in the documents (always-on lines, skills, agents) were corrected.
 - `docs/eval/run_eval.py` ignored group F of the trigger cases, so it could never be run. It is now parsed.
+- `run_eval.py` recognized only "Not logged in". An expired login or a usage limit would have been scored as FAIL. It now stops without scoring.
+- `capabilities.py` listed some blocking hooks as "always". It now shows their real mode.
 - The version in `.claude-plugin/plugin.json` had stayed at 2.1.0. It now matches `skills/VERSION`.
 
 Not verified:

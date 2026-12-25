@@ -50,3 +50,18 @@ The irreversible part **must leave a trail**. Pretending it never happened creat
 2. **Write a new lesson** whose `supersedes` points to it. It must answer: **why did it look right at the time?**
 3. **If it had become an always-on rule,** use "demote" in mode 3 and record it in [`ABLATION.md`](../../../ABLATION.md). That rule's failure-evidence column is now false and must be replaced with this finding.
 4. **If decisions it influenced have not been redone,** mark them all unverified and run them again. Do not keep them because "the result looks fine". A right result does not prove the reasoning was right.
+
+## Why tracing is not automated
+
+One version looks well worth building: add `used_in:` to the frontmatter and record every recall there.
+
+**We do not, because it would rot.** The field depends on someone adding to it by hand at every recall. Miss one and it is incomplete, and an incomplete trace is more dangerous than none, because it makes you think you have checked.
+
+Git history is the only record that misses nothing. Trace with that.
+
+## Done when
+
+- The affected scope is listed (commits, cross-references, whether it was promoted)
+- Reversible parts are rolled back; irreversible parts have a compensating action **and leave a trail**
+- The original lesson is marked `corrected` with its text kept, and the new lesson is written with `supersedes` pointing to it
+- If it had become an always-on rule, the failure-evidence column in ABLATION is corrected

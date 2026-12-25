@@ -2,7 +2,8 @@
   "schema_version": 1,
   "bundle_version": "3.0.0",
   "source_repo": "https://github.com/cdexswzaq0110/Serendipity-Epiphany.git",
-  "source_commit": "0712a405c688561a2eac00ff5536d09de6083594",
+  "source_commit": "35b8abe565b3103c5cb2ad3a0c9136654893db59",
+  "source_dirty": true,
   "layout": "flat",
   "skipped": [],
   "files": [
@@ -68,7 +69,7 @@
     },
     {
       "path": "se-epiphany/references/purge.md",
-      "sha256": "6d36a5b065cb5aef42c601d7cfd006ee7cba08fb9619b0b3d243cdae1a6a1019"
+      "sha256": "54b8e9cad6649096ec15411cf475a38c03446461f2fe292dc64e171cb188d45d"
     },
     {
       "path": "se-feasibility/SKILL.md",

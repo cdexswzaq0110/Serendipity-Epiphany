@@ -72,6 +72,7 @@ Next: <one specific action>
 - You find leakage or a wrong split (**P0: stop optimizing**)
 - You need a GPU, large data or long training (shared resources; confirm they are available first)
 - Several rounds of gains are below CV noise (**stopping is the best optimization**)
+- You would touch a production model or real data
 
 ## Explicitly not your job
 
