@@ -2,32 +2,32 @@
 id: L0019
 date: 2026-11-30
 outcome: useful
-tags: [評估, agent, 基準線, 量測]
+tags: [evaluation, agent, baseline, measurement]
 anchors:
   - skills/extended/se-agent-eval/SKILL.md
 supersedes:
 source: external
 hits: 0
-generalizes_to: 任何「這個 agent／prompt／流程比較好」的主張
+generalizes_to: Any claim that "this agent / prompt / workflow is better"
 validated:
 ---
 
-# 一個成功的例子不是評估：先驗評分器，再量「自稱完成卻失敗」
+# One working example is not an evaluation: test the grader first, then measure false completion
 
-## 觸發情境
+## When this applies
 
-一套 coding agent 編排工具做了很多可靠性設計，唯一的實證是一次完整跑通的範例。被拿去對照 Stanford CS329Z 的期末專題評分——那份評分的原話是 "A single working example is not an evaluation"，結果一節佔報告 20 分裡的 10 分。
+A tool that orchestrates coding agents had many designs for reliability, and its only evidence was one example that ran from start to finish. It was compared with the grading of the final project in Stanford CS329Z, which says "A single working example is not an evaluation". The evaluation section is worth 10 of the 20 points for the report.
 
-## 領悟
+## Lesson
 
-工程設計再完整，「比直接用模型好」這個主張沒有數字就只是**推論**。補上的評估集照四元組設計，並在跑 agent 之前先量評分器：
+However complete the engineering is, "better than using the model directly" without numbers is only **inferred**. The evaluation set that was added follows the four-part structure, and the grader was measured before any agent ran:
 
-- 參考解必須讓隱藏測試全過、起始程式必須失敗——寫題時算錯的一個期望值就是這樣被抓到的【已確認】。
-- 「套參考解」100%、「什麼都不做」0% 兩個假組別都符合，後面的數字才是在量 agent【已確認】。
-- 示範跑裡，agent 只跑了原本就會過的可見測試就宣稱完成，隱藏測試全部失敗【已確認】——「自稱完成卻失敗」要當成一個指標來量，而不是偶發事件。
+- The reference solution must pass all hidden tests and the starting code must fail them. This caught an expected value that had been calculated wrongly while writing a task [confirmed].
+- "Apply the reference solution" gave 100% and "do nothing" gave 0%. Only after both fake groups behaved as expected did the later numbers measure the agent [confirmed].
+- In a demonstration run, the agent ran only visible tests that already passed, claimed completion, and failed every hidden test [confirmed]. False completion should be measured as a metric and not treated as an accident.
 
-這和 L0003（量尺自己要先被量）是同一件事的產品版：L0003 量的是這套配置的觸發率，這裡量的是 agent 的產出。
+This is the product version of L0003 (measure the ruler first). L0003 measured this setup's trigger rate. This one measures what an agent produces.
 
-## 失效條件
+## Invalid when
 
-只是要確認某條路徑「能不能跑」（冒煙測試），不宣稱比較好或準確率時，一個例子就夠。
+You only want to know whether a path runs at all (a smoke test) and make no claim about being better or accurate. Then one example is enough.

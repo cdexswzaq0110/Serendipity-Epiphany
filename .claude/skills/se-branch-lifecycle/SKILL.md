@@ -1,121 +1,120 @@
 ---
 name: se-branch-lifecycle
-description: 分支的一生——開始工作時開出隔離的分支或 worktree，結束時走 commit、push、PR 或 merge 並收乾淨。含 commit message 慣例、PR 前置檢查與 body 結構、糾纏歷史的恢復策略。當要開始一段需要隔離的工作、要收尾提交、要開 PR、或 git 歷史亂掉需要救回來時使用。
+description: Covers the life of a branch. Opens an isolated branch or worktree at the start, then goes through commit, push, PR or merge and cleans up at the end. Includes commit message conventions, pre-PR checks, PR body structure and recovery strategies for tangled history. Use when starting work that needs isolation, when wrapping up and committing, when opening a PR, or when git history is a mess and needs rescuing.
 metadata:
   tier: extended
 ---
 
-# Branch Lifecycle — 分支的一生
+# Branch Lifecycle
 
-常駐鐵律（先開分支、Critical Section 先 backup tag、commit→push→PR 連貫）在 [`../../rules/git-workflow.md`](../../rules/git-workflow.md)，本檔不重述。
+The always-on rules (branch first, backup tag before destructive operations, commit, push and PR in one go) are in [`../../rules/git-workflow.md`](../../rules/git-workflow.md). They are not repeated here.
 
-## 開始
+## Start
 
-開工時系統提示已經帶著分支與未提交變更，看那個就好；session 跑了一陣子才重新查：
+At the start of a session the system prompt already shows the branch and uncommitted changes, so read that. Check again only after the session has been running for a while:
 
 ```bash
 git branch --show-current && git status --short
 ```
 
-在 main 上 → **自己開分支再動**，不要為此停下來問（可逆、有預設值）。
-不屬於這個任務的未提交變更原樣保留，commit 時只加自己改的檔；要覆蓋或丟棄既有工作時才停下來確認。
+If you are on main, **create a branch yourself before changing anything**. Do not stop to ask; it is reversible and has a sensible default. Leave uncommitted changes that are not part of this task as they are, and commit only files you changed. Stop to confirm only when existing work would be overwritten or discarded.
 
-分支命名：`<type>/<short-description>`（`feat` / `fix` / `chore` / `refactor` / `docs`）。
+Branch names: `<type>/<short-description>` (`feat`, `fix`, `chore`, `refactor`, `docs`).
 
-### 什麼時候用 worktree
+### When to use a worktree
 
-多個切片要**真正同時**跑（Process Pool）→ 每個 Process 一個 worktree，各自獨立的工作樹，避免搶同一個 checkout。
+When several slices must run **truly at the same time**, give each session its own worktree so they do not fight over one checkout.
 
 ```bash
 git worktree add ../<repo>-<slice> -b feat/<slice>
 ```
 
-單一切片、或 Process 之間是序列的 → 不需要 worktree，多開一個目錄只是多一份要同步的狀態。
+For a single slice, or sessions that run one after another, you do not need one. An extra directory is one more copy to keep in sync.
 
-收工：`git worktree remove ../<repo>-<slice>`。**不要留孤兒 worktree**——那是 Connection 洩漏的一種。
+When finished: `git worktree remove ../<repo>-<slice>`. **Do not leave orphan worktrees.** They are a kind of resource leak.
 
 ## Commit
 
-### 兩條常駐約束
+### Two standing constraints
 
-1. 寫之前先 `git log --oneline -10` 對齊該專案的既有風格。
-2. **Body 按需寫，不是必填**——diff 已經是 WHAT 的單一真相源。
+1. Run `git log --oneline -10` first and match the project's existing style.
+2. **Write a body only when needed.** The diff is already the single source of truth for what changed.
 
 ### Subject
 
 ```
-<type>(<scope>): <一句話，祈使句，不加句號>
+<type>(<scope>): <one imperative sentence, no full stop>
 ```
 
-- 一個 commit 做一件事。做了兩件就拆成兩個。
-- 祈使句：`add rate limiting`，不是 `added` 或 `adds`。
-- 50 字以內。講不完代表這個 commit 太大。
+- One commit does one thing. If it does two, split it.
+- Use the imperative: `add rate limiting`, not `added` or `adds`.
+- Keep it under 50 characters. If it does not fit, the commit is too big.
 
-### Body（需要時才寫）
+### Body (only when needed)
 
-需要的情況：**為什麼**不明顯、有反直覺的取捨、或這個改動會讓讀者困惑。
+Write one when the **why** is not obvious, when there is a counter-intuitive trade-off, or when the change would confuse a reader.
 
 ```
-<為什麼要改：問題或動機>
+<Why it changes: the problem or motivation>
 
-<如果有取捨：選了什麼、放棄了什麼>
+<If there is a trade-off: what was chosen and what was given up>
 
-<如果有影響：呼叫端要注意什麼>
+<If it affects others: what callers need to know>
 ```
 
-**不要**在 body 裡複述 diff 做了什麼——那是 diff 的工作。
+**Do not** restate what the diff does. That is the diff's job.
 
-## PR 前置檢查
+## Checks before a PR
 
-開 PR 之前，這五項跑過：
+Run all five before opening a PR:
 
 ```bash
-git log --oneline <base>..HEAD     # 1. commit 歷史乾淨嗎
-git diff <base>...HEAD --stat      # 2. 動到的範圍符合預期嗎
-<專案的測試指令>                    # 3. 測試真的跑過（不是「應該會過」）
-<專案的 lint／type 指令>            # 4. 靜態檢查
-git status --short                 # 5. 沒有該進去卻沒進去的檔案
+git log --oneline <base>..HEAD     # 1. Is the commit history clean?
+git diff <base>...HEAD --stat      # 2. Is the scope what you expected?
+<the project's test command>       # 3. Did the tests really run (not "should pass")?
+<the project's lint/type command>  # 4. Static checks
+git status --short                 # 5. Is any file missing that should be included?
 ```
 
-第 3 項是 `core-rules` 第 4 條的落地：**沒實際跑過的檢查不得描述為通過。**
+Item 3 applies core rule 4: **a check that was not actually run must not be described as passed.**
 
-## PR Body 四段
+## The PR body: four sections
 
 ```markdown
-## 這個 PR 做什麼
-<一到三句，讀者不看 diff 也知道發生什麼事>
+## What this PR does
+<One to three sentences. Readers should understand it without opening the diff.>
 
-## 為什麼
-<問題、或這個改動解決的痛點。連到 issue／spec>
+## Why
+<The problem or pain this solves. Link the issue or spec.>
 
-## 怎麼驗證
-<Reviewer 可以照做的步驟或指令，含預期結果>
+## How to verify
+<Steps or commands a reviewer can follow, with the expected result.>
 
-## 已知限制
-<沒做的、留給後續的、有 `DEBT:` 標記的地方。沒有就寫「無」>
+## Known limits
+<What was not done, what is left for later, where `DEBT:` markers are. If none, write "None".>
 ```
 
-第四段最常被跳過，而它最省 review 的來回——**Reviewer 最想知道的是你知不知道自己沒做什麼。**
+The fourth section is skipped most often and saves the most back-and-forth. **What a reviewer most wants to know is whether you know what you did not do.**
 
-## 糾纏歷史的恢復
+## Recovering tangled history
 
-**動任何東西之前先打 backup tag**（`rules/git-workflow.md`）。
+**Create a backup tag before touching anything** (`rules/git-workflow.md`).
 
-| 症狀 | 處置 |
+| Symptom | What to do |
 |---|---|
-| commit 訊息寫錯（還沒 push） | `git commit --amend` |
-| commit 訊息寫錯（已 push、且只有你在用） | amend + `push --force-with-lease`（**不是 `--force`**） |
-| 一個 commit 該拆成兩個 | `git reset HEAD~1` 然後分次 `add -p` + commit |
-| 幾個 commit 順序或內容要整理 | 先 backup tag，再 rebase |
-| 分支落後 base 太多 | 優先 `merge base`；只有在歷史還沒被別人依賴時才 rebase |
-| 跨 session 出現同 subject 不同 SHA | **停**。這是 race condition，問人，不要自行 cherry-pick |
-| 誤刪分支 | `git reflog` 找回 SHA，`git branch <name> <sha>` |
+| Wrong commit message, not pushed | `git commit --amend` |
+| Wrong commit message, pushed, and only you use the branch | Amend, then `push --force-with-lease` (**not `--force`**) |
+| One commit should be two | `git reset HEAD~1`, then `add -p` and commit in parts |
+| Several commits need reordering or editing | Backup tag first, then rebase |
+| The branch is far behind its base | Prefer `merge base`. Rebase only if nobody depends on the history |
+| Same subject with different SHAs across sessions | **Stop.** This is a race condition. Ask a person; do not cherry-pick on your own |
+| A branch was deleted by mistake | Find the SHA with `git reflog`, then `git branch <name> <sha>` |
 
-**`--force-with-lease` 永遠優於 `--force`**：前者在遠端被別人推進時會拒絕，後者會直接輾過去。
+**`--force-with-lease` is always better than `--force`.** The first refuses when someone else has moved the remote; the second overwrites them.
 
-## 收尾
+## Finish
 
-使用者表達「這段工作做完」→ 一氣呵成：
+When the user says this piece of work is done, go straight through:
 
 ```bash
 git commit
@@ -123,16 +122,16 @@ git push -u origin <branch>
 gh pr create
 ```
 
-**中間不要問「要不要 push」「要不要開 PR」。**
+**Do not stop to ask "should I push?" or "should I open a PR?".**
 
-例外（明確中斷）：使用者明說只要 commit 或只要 push；merge 到共享分支；destructive 操作。
+Clear exceptions: the user asks for only a commit or only a push, a merge into a shared branch, or a destructive operation.
 
-PR 開完 → `se-epiphany` 判斷有沒有 Lesson。
+After the PR is open, use `se-epiphany` to decide whether there is a lesson.
 
-## 完成條件
+## Done when
 
-- 工作在非 main 的分支上完成。
-- 五項前置檢查**實際跑過**，結果如實回報。
-- PR body 四段完整，含「已知限制」。
-- 用到的 worktree 已移除。
-- destructive 操作前都有 backup tag。
+- The work was completed on a branch other than main.
+- All five checks were **actually run**, and the results reported truthfully.
+- The PR body has all four sections, including known limits.
+- Worktrees used for this work were removed.
+- Every destructive operation had a backup tag first.

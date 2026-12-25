@@ -1,229 +1,229 @@
 ---
 name: se-ml-lifecycle
-description: 機器學習專案端到端流程，七階段六道 Gate——問題定義、資料契約與切分、清洗與特徵、Pipeline 與 baseline、CV/OOF 與調參、模型可解釋性與風險、封裝上線與監控。核心是先定義、再驗證、最後自動化，且驗證設計錯了任何分數都沒意義。當要做 ML 專案、訓練或改進模型、處理資料切分與 leakage、選 metric、做特徵工程、比較候選模型、要解釋模型依賴什麼或某一筆預測為什麼是這個結果、或要把模型推上線時使用。
+description: End-to-end workflow for machine learning projects in seven stages with gates. Covers problem definition, data contract and split, cleaning and features, pipeline and baseline, CV/OOF and tuning, interpretability and risk, then packaging, release and monitoring. The principle is define first, then validate, then automate, because no score means anything if the validation design is wrong. Use when starting an ML project, training or improving a model, handling data splits or leakage, choosing a metric, engineering features, comparing candidate models, explaining what a model relies on or why one prediction came out as it did, or taking a model to production.
 metadata:
   tier: extended
 ---
 
-# ML Lifecycle — 七階段六道 Gate
+# ML Lifecycle: Seven Stages with Gates
 
-**這不是要求所有專案用同一個模型，是一套「先定義、再驗證、最後自動化」的決策順序。** 每個階段有輸入、動作、產出與 Gate；**只有 Gate 通過才進下一階段**。
+**This does not ask every project to use the same model. It is an order for decisions: define, then validate, then automate.** Each stage has input, actions, output and a gate. **Move on only when the gate passes.**
 
-適用：表格型監督式學習（regression / classification）。時間序列、ranking、影像、文字、RL 可沿用治理與驗證原則，但**切分、特徵與模型必須另行設計**。
+It applies to supervised learning on tabular data (regression and classification). For time series, ranking, images, text or RL, keep the governance and validation principles, but **design the split, features and model separately**.
 
-## 優先順序（最重要的一個表）
+## Priorities (the most important table)
 
 ```
-正確的 split ＞ 防 leakage ＞ metric 對齊 ＞ 資料語意 ＞ baseline
-              ＞ 特徵 ＞ 模型選擇 ＞ 調參 ＞ ensemble
+correct split > no leakage > metric fits the goal > data semantics > baseline
+              > features > model choice > tuning > ensemble
 ```
 
-**模型複雜度通常不是第一個瓶頸。** 有人想直接跳到調參時，指出他跳過了左邊哪幾項。
+**Model complexity is rarely the first bottleneck.** When someone wants to jump straight to tuning, point out which items on the left they skipped.
 
-## 使用順序
+## Where to start
 
-| 情境 | 怎麼走 |
+| Situation | How |
 |---|---|
-| 第一次做這個專案 | 依序走完六階段，先完成 MVP baseline，再進優化 |
-| **模型已經存在** | **從資料契約、split 與 leakage 重新稽核**，不要直接跳到調參 |
-| 每次實驗 | 只改一個主要假設，保存 config、資料指紋、OOF、結果 |
-| 準備上線 | 執行 production readiness、監控與 rollback Gate |
+| First time on this project | Go through the stages in order. Finish an MVP baseline before optimizing |
+| **A model already exists** | **Audit again from the data contract, split and leakage.** Do not jump to tuning |
+| Every experiment | Change one main hypothesis. Save the config, data fingerprint, OOF and result |
+| Preparing for release | Run the production readiness, monitoring and rollback gates |
 
-## 總流程與 Gate
+## Flow and gates
 
 ```
-問題定義與決策
-   ↓ Gate 0  target / prediction time / metric / owner 明確
-資料契約 → split 策略 → EDA
-   ↓ Gate 1  schema、leakage、missing、drift 風險已確認
-清洗 → 特徵工程 → fold-local 前處理
-   ↓ Gate 2  pipeline 可 fit/predict，未知類別與缺失測試通過
-Baseline → 候選模型 → CV/OOF → 殘差分析
-   ↓ Gate 3  改善跨 folds / seeds / segments 穩定
-調參 → ensemble / 校準 → frozen evaluation
-   ↓ Gate 3F 可解釋性：方法相符、跨 folds 穩定、失敗模式已指出、無因果誤述
-   ↓ Gate 4  champion 通過品質、成本、公平與延遲門檻
-Final fit → 封裝 → registry → 部署 → 監控 → retrain / rollback
+Problem definition and decision
+   ↓ Gate 0  target, prediction time, metric and owner are clear
+Data contract → split strategy → EDA
+   ↓ Gate 1  schema, leakage, missing data and drift risks confirmed
+Cleaning → feature engineering → fold-local preprocessing
+   ↓ Gate 2  the pipeline can fit/predict; unknown category and missing value tests pass
+Baseline → candidate models → CV/OOF → residual analysis
+   ↓ Gate 3  improvement is stable across folds, seeds and segments
+Tuning → ensemble / calibration → frozen evaluation
+   ↓ Gate 3F interpretability: method fits, stable across folds, failure modes named, no causal misstatement
+   ↓ Gate 4  the champion passes quality, cost, fairness and latency thresholds
+Final fit → package → registry → deploy → monitor → retrain / rollback
 ```
 
 ---
 
-## Stage 1 — 問題定義：先確認模型值不值得做
+## Stage 1: Problem definition - is a model worth building?
 
-### 必答七問
-
-```
-1 決策       誰會在什麼時間，根據預測做什麼？
-2 預測單位   一列代表客戶、交易、房屋、裝置，還是事件？
-3 Target     標籤如何產生？何時才會知道？是否可靠且可回填？
-4 預測時點   推論當下真正可取得哪些欄位？
-5 錯誤成本   FP、FN、過高估與過低估各有何代價？
-6 基準       現行人工規則、平均值或舊模型表現是多少？
-7 限制       延遲、成本、解釋性、公平性、法規、隱私、部署環境？
-```
-
-第 1 題答不出來就不要建模。**「預測準」不是商業目標。**
-
-**Gate 0**：Problem Statement 至少寫出輸入、target、預測時間、使用者、主要 metric、baseline、成本與**不做範圍**。
-
-**常見錯誤**：先拿資料再找題目 · 把「預測準」當商業目標 · 用推論時不存在的欄位 · 只選容易提高的 metric。
-
----
-
-## Stage 2 — 資料契約與切分
-
-細節見 [`references/data-and-split.md`](references/data-and-split.md)。這裡只留最容易錯的三條：
-
-### 硬規則：所有 fit 型處理都在 training fold 內
-
-Imputer、scaler、encoder、feature selection、target encoding、PCA、rare pooling、outlier threshold ——**全部只能在 training fold fit**。
-
-全資料先 fit 是最常見、也最難察覺的 leakage：validation 分數會樂觀，上線後才發現。
-
-### split 要模擬未來推論情境
-
-完整對照表見 `references/data-and-split.md`。三個最常錯的：**同客戶多列 → GroupKFold**（不是 StratifiedKFold）· **未來預測 → 禁止 random shuffle** · **最終驗證 → frozen holdout 或 nested CV**，不可重複偷看再改模型。
-
-**保存 fold assignment**，讓所有候選模型使用同一份切分。
-
-### OOF 是所有比較的共同語言
-
-每一列都必須由**沒看過它**的 fold model 預測。OOF 用於模型比較、殘差分析與 ensemble；**不可在同一份 OOF 上無限制反覆選擇後，還當成 unbiased 的最終分數**。
-
-**Gate 1**：可用程式重建相同 folds；每列 validation 次數符合預期；group/time/leakage 單元測試通過；一列資料的真實世界含義說得出來。
-
----
-
-## Stage 3 — 清洗、特徵、Pipeline
-
-細節見 [`references/modeling.md`](references/modeling.md)。三條原則：
-
-1. **先處理語意，再處理數值。** 區分「設施不存在」「有設施但未知」「資料未蒐集」——全部 `fillna(0)` 會破壞業務語意。
-2. **每個特徵先寫假設**：它代表什麼機制、推論時何時取得？結束於 ablation 證據。沒有穩定改善、無法解釋或無法線上重建的特徵就刪除。
-3. **保存完整 pipeline，不是只存 model。** 推論才能重現相同處理。
-
-**Gate 2**：Pipeline 可在 raw-like DataFrame 上直接 fit/predict，`cross_validate` 不需要任何預先 fit 的外部物件；序列化後預測一致；未知類別、全空欄、單列 batch 都有 smoke test。
-
----
-
-## Stage 4 — Baseline 與候選模型
-
-**Baseline 不是初學者模型，是每次改動的品質底線。**
-
-依序建立：Dummy（mean/median/most_frequent 或現行業務規則）→ 線性 → 稀疏 → tree。保存 fold scores、OOF、training time、model size、segment metrics。
-
-複雜模型若只微幅領先、variance 更大或成本更高 → **問題可能在資料與驗證，不是模型不夠高階**。
-
-候選集原則：**3–5 個有不同 inductive bias 的模型**，不要把所有套件都跑一遍。至少保留一個線性與一個 boosting。比較 OOF 誤差**相關性**——ensemble 需要 error diversity，不是模型名字多。
-
-**Gate 3**：Champion 改善**大於 fold/seed noise**，關鍵 segment 沒有無法接受的退化。否則視為未證實。
-
----
-
-## Stage 5 — 優化迴圈
-
-**把每次優化變成可追蹤的小實驗，而不是同時修改資料、特徵、模型與 folds。**
+### Seven questions that must be answered
 
 ```
-檢查殘差 / segment / learning curve
-  → 寫一個假設
-  → 只改一個主要因素
-  → 用相同 folds + seeds 跑
-  → 比較 OOF、std、segment、成本
+1 Decision         Who does what with the prediction, and when?
+2 Prediction unit  Is one row a customer, transaction, house, device or event?
+3 Target           How is the label produced? When is it known? Is it reliable and can it be backfilled?
+4 Prediction time  Which columns are really available at inference?
+5 Cost of errors   What do a FP, FN, overestimate and underestimate each cost?
+6 Baseline         How well do current manual rules, the average or the old model do?
+7 Constraints      Latency, cost, interpretability, fairness, regulation, privacy, deployment environment?
+```
+
+If question 1 has no answer, do not build a model. **"Accurate predictions" is not a business goal.**
+
+**Gate 0:** the problem statement covers at least the input, target, prediction time, users, main metric, baseline, cost and **what is out of scope**.
+
+**Common mistakes:** finding data before a problem; treating accuracy as the business goal; using columns that do not exist at inference; choosing only metrics that are easy to raise.
+
+---
+
+## Stage 2: Data contract and split
+
+Details are in [`references/data-and-split.md`](references/data-and-split.md). These are the three rules people break most:
+
+### Hard rule: everything that is fitted is fitted inside the training fold
+
+Imputer, scaler, encoder, feature selection, target encoding, PCA, rare pooling, outlier threshold: **fit all of them only on the training fold.**
+
+Fitting on the full data first is the most common leakage and the hardest to notice. Validation scores look optimistic, and you find out after release.
+
+### The split must simulate future inference
+
+The full table is in `references/data-and-split.md`. The three most common errors: **several rows per customer need GroupKFold** (not StratifiedKFold); **predicting the future forbids a random shuffle**; **final validation needs a frozen holdout or nested CV**, never repeated peeking followed by more changes.
+
+**Save the fold assignment** so every candidate model uses the same split.
+
+### OOF is the common language of every comparison
+
+Every row must be predicted by a fold model that **never saw it**. Use OOF for model comparison, residual analysis and ensembles. **After choosing repeatedly on the same OOF, you may not call it an unbiased final score.**
+
+**Gate 1:** code can rebuild the same folds; each row is validated the expected number of times; group, time and leakage unit tests pass; you can say what one row means in the real world.
+
+---
+
+## Stage 3: Cleaning, features and pipeline
+
+Details are in [`references/modeling.md`](references/modeling.md). Three principles:
+
+1. **Semantics first, numbers second.** Tell apart "the facility does not exist", "it exists but is unknown" and "the data was not collected". A blanket `fillna(0)` destroys business meaning.
+2. **Every feature starts with a hypothesis:** what mechanism does it represent, and when is it available at inference? It ends with ablation evidence. Delete features with no stable gain, no explanation or no way to rebuild online.
+3. **Save the full pipeline, not just the model.** Only then can inference reproduce the same processing.
+
+**Gate 2:** the pipeline can fit and predict directly on a raw-like DataFrame, and `cross_validate` needs no pre-fitted external object; predictions agree after serialization; smoke tests cover unknown categories, an all-empty column and a single-row batch.
+
+---
+
+## Stage 4: Baseline and candidate models
+
+**A baseline is not a beginner's model. It is the quality floor for every change.**
+
+Build in order: dummy (mean, median, most_frequent or the current business rule), linear, sparse, tree. Save fold scores, OOF, training time, model size and segment metrics.
+
+If a complex model leads only slightly, has larger variance or costs more, **the problem may be the data and validation, not a lack of sophistication**.
+
+Choose **3-5 models with different inductive biases**. Do not run every package. Keep at least one linear model and one boosting model. Compare the **correlation** of OOF errors: an ensemble needs diverse errors, not many model names.
+
+**Gate 3:** the champion's improvement is **larger than fold and seed noise**, and no key segment got unacceptably worse. Otherwise treat it as unproven.
+
+---
+
+## Stage 5: The optimization loop
+
+**Make each optimization a small traceable experiment. Do not change data, features, model and folds together.**
+
+```
+check residuals / segments / learning curve
+  → write one hypothesis
+  → change one main factor
+  → run with the same folds + seeds
+  → compare OOF, std, segments, cost
   → accept / reject / revise
-  → 記錄決策與 artifact
-  → 重複，直到邊際收益 < 成本或風險上升
+  → record the decision and artifacts
+  → repeat until the marginal gain is below the cost, or risk rises
 ```
 
-診斷優先序（P0 最高）：**leakage／split／schema 錯 → 停止優化先修驗證** · underfit → 特徵與容量 · overfit → 正則化與 split · 單一 segment 差 → 資料品質與 coverage · **改善只在 1 個 seed 出現 → 拒絕**。完整對照見 [`references/principles.md`](references/principles.md)。
+Diagnosis in priority order: **leakage, split or schema errors: stop optimizing and fix validation first**; underfitting: features and capacity; overfitting: regularization and split; one weak segment: data quality and coverage; **improvement on only one seed: reject it**. The full table is in [`references/principles.md`](references/principles.md).
 
-**停止條件**：連續多輪改善小於 CV noise、成本明顯上升、segment 退化、或需求已達成。**更複雜不等於更專業。**
+**When to stop:** several rounds of gains below CV noise, clearly rising cost, a segment getting worse, or the requirement already met. **More complex is not more professional.**
 
-每個實驗填 Experiment Ledger（欄位見 [`references/delivery-and-ops.md`](references/delivery-and-ops.md)）：run_id、data hash、code/env、hypothesis、**唯一的主要改動**、evaluation、cost、decision。
+Fill in the experiment ledger for every run (fields in [`references/delivery-and-ops.md`](references/delivery-and-ops.md)): run_id, data hash, code/env, hypothesis, **the single main change**, evaluation, cost, decision.
 
-### 調參與 ensemble 的兩條邊界
+### Two limits on tuning and ensembles
 
-- **調參只能微調正確方向，不能修復錯誤的 target 或 leakage。**
-- **Ensemble 只有在 outer/meta cross-fit 穩定勝出時才採用。** 拒絕複雜度也是成熟決策——simple blend 常更可靠。
+- **Tuning can only refine the right direction. It cannot repair a wrong target or leakage.**
+- **Use an ensemble only when it wins consistently in outer/meta cross-fitting.** Refusing complexity is a mature decision too, and a simple blend is often more reliable.
 
 ---
 
-## Stage 6 — 可解釋性與風險
+## Stage 6: Interpretability and risk
 
-**解釋的對象不是模型，是決策。** 方法選型、十個陷阱、穩定性檢查與交付格式見 [`references/interpretability.md`](references/interpretability.md)。
+**What you explain is not the model but the decision.** For choosing a method, ten traps, stability checks and the report format, see [`references/interpretability.md`](references/interpretability.md).
 
-### 開始前先答四題
+### Answer four questions first
 
 ```
-1 誰要看        監管者 / 領域專家 / 工程師 / 末端使用者
-2 要回答什麼    「模型整體靠什麼」還是「這一筆為什麼」
-3 看完做什麼決定 上線 / 人工複核 / 改特徵 / 申訴
-4 需要因果嗎    需要的話，predictive importance 一律不夠
+1 Who will read it?            Regulator / domain expert / engineer / end user
+2 What must it answer?         "What does the model rely on overall?" or "why this one?"
+3 What will they decide?       Release / manual review / change features / appeal
+4 Is causality needed?         If so, predictive importance is never enough
 ```
 
-**第 3 題答不出來就不要做**——沒有驅動任何決定的解釋，產出的是一張沒人看的長條圖。
+**If question 3 has no answer, do not do it.** An explanation that drives no decision is a bar chart nobody reads.
 
-### 前置條件
+### Precondition
 
-**Gate 1 未過就不要做。** 解釋一個有 leakage 的模型，解釋出來的就是那個洩漏源。
+**Do not do this before Gate 1 passes.** Explaining a model with leakage only explains the leak.
 
-反過來這是**發現 leakage 的好方法**：一個不該這麼重要的欄位排第一，通常是洩漏。
+It also works the other way, as **a good way to find leakage**: when a column that should not matter much ranks first, it is usually a leak.
 
-### 三條硬規則
+### Three hard rules
 
-1. **在 validation／OOF 上算，不是 train。** 在 train 上算的是模型記住了什麼。
-2. **跨 folds／seeds 量 rank stability。** 跨 folds 就不穩的排序**不要報**——只說「沒有穩定的主導特徵」。
-3. **重要性不是因果。** 只能寫「模型依賴 X」；要因果就走實驗設計。
+1. **Compute on validation or OOF, not train.** On train you measure what the model memorized.
+2. **Measure rank stability across folds and seeds.** **Do not report** a ranking that is unstable across folds. Say only "there is no stable dominant feature".
+3. **Importance is not causality.** Write only "the model relies on X". For causality you need an experimental design.
 
-### Global 與 Local 都要，語域要分開
+### You need both global and local, in different language
 
-只有 Global 回答不了客訴；只有 Local 看不出模型整體是否合理。
+Global alone cannot answer a customer complaint. Local alone cannot show whether the model makes sense overall.
 
-給誰看決定給什麼：**L1**（業務、監管）給 reason code 與 counterfactual · **L2**（領域專家）給特徵**家族**層級的貢獻與方向 · **L3**（工程）給完整 attribution 與方法參數。**直接把 SHAP 圖丟給業務方**是最常見的語域錯誤（`rules/register.md`）。
+The reader decides what they get. **L1** (business, regulators): reason codes and counterfactuals. **L2** (domain experts): contribution and direction by feature **family**. **L3** (engineering): full attribution and method parameters. **Handing a SHAP plot straight to the business** is the most common mistake (`rules/register.md`).
 
-**Gate 3F**：方法與模型家族相符且參數已記錄 · 在 validation／OOF 上算 · 共線性按**群組**處理 · rank stability 已量化 · 至少 3 個 local 個案含可行動的 counterfactual · 至少三種失敗模式與受影響 segment · **報告中沒有未標記的因果措辭** · Model Card 的 `Limitations` 與 `Not intended` 已更新。
+**Gate 3F:** the method suits the model family and its parameters are recorded; computed on validation or OOF; collinearity handled by **group**; rank stability measured; at least 3 local cases with actionable counterfactuals; at least three failure modes with the affected segments; **no unlabelled causal wording in the report**; `Limitations` and `Not intended` in the model card updated.
 
 ---
 
-## Stage 7 — 封裝、上線、監控
+## Stage 7: Packaging, release and monitoring
 
-細節見 [`references/delivery-and-ops.md`](references/delivery-and-ops.md)。
+Details are in [`references/delivery-and-ops.md`](references/delivery-and-ops.md).
 
-- **Final fit**：鎖定 champion config、資料版本、code commit 與 dependencies；依已確認策略在完整 training data fit；**禁止再看 frozen holdout 調參**。
-- **交付 artifact**：完整 pipeline（transformers + estimator + threshold/calibrator）、run summary、OOF、feature manifest、inference contract、**可解釋性報告**、Model Card。
-- **golden dataset regression test**：序列化前後 prediction 一致。
-- **監控七類**：service、schema/quality、covariate drift、prediction drift、performance、concept drift、fairness。
-- **任何 retrain 都是新 run，不覆蓋舊 model**；先 shadow/canary 再 promote。
-- **沒有監控的模型不算 production-ready。**
+- **Final fit:** lock the champion config, data version, code commit and dependencies. Fit on the full training data using the confirmed strategy. **Do not look at the frozen holdout again to tune.**
+- **Deliver:** the full pipeline (transformers, estimator, threshold or calibrator), run summary, OOF, feature manifest, inference contract, **interpretability report** and model card.
+- **Golden dataset regression test:** predictions agree before and after serialization.
+- **Monitor seven kinds:** service, schema and quality, covariate drift, prediction drift, performance, concept drift, fairness.
+- **Every retrain is a new run and never overwrites the old model.** Shadow or canary first, then promote.
+- **A model without monitoring is not production-ready.**
 
-**Gate 4**：乾淨環境能載入 artifact 並對 raw-like sample 產生符合 schema 的 prediction；hash、版本與 golden test 一致；dashboard、alert owner、retrain rule、fallback 與 rollback 演練都到位。
+**Gate 4:** a clean environment can load the artifact and produce schema-valid predictions on a raw-like sample; hashes, versions and golden tests match; the dashboard, alert owner, retrain rule, fallback and a rollback rehearsal are all in place.
 
 ---
 
-## 判斷原則
+## Judgement
 
-**完整的十二條判斷、Metric 選擇表與常見錯誤對照見 [`references/principles.md`](references/principles.md)。** 最常用的三條：
+**The twelve principles, the metric table and common mistakes are in [`references/principles.md`](references/principles.md).** The three used most:
 
-1. **驗證設計錯了，任何漂亮分數都沒有意義。**
-2. **Baseline 不是初學者模型，是每次改動的品質底線。**
-3. **當改善小於噪音或維護成本時，停止就是最佳優化。** 更複雜不等於更專業。
+1. **If the validation design is wrong, no score means anything, however good it looks.**
+2. **A baseline is not a beginner's model. It is the quality floor for every change.**
+3. **When the gain is smaller than the noise or the maintenance cost, stopping is the best optimization.**
 
-> 成熟的 ML 工程不是找到最花俏的模型，而是讓每個資料與模型決策都有**可信驗證、可重現紀錄與可回復邊界**。
+> Mature ML engineering is not about finding the fanciest model. It is about giving every data and model decision **trustworthy validation, a reproducible record and a way back**.
 
-## 與其他能力的關係
+## Working with other skills
 
-- 每個結論帶證據等級（`rules/evidence-grades.md`）：CV 分數是**推論**（對未來資料的估計），frozen holdout 才更接近**已確認**。
-- 目標值不值得做 → `se-feasibility`。
-- 問題定義答不出七問 → `se-clarify` 設計樹模式。
-- 實驗要平行跑 → `se-scheduling`，注意 GPU 與資料集是 **Connection Pool** 資源，同時只能一個持有。
-- 撞到坑 → `se-epiphany` 寫 Lesson，尤其是 `dead_end`（試過 A、因為 B 不行）。
+- Every conclusion carries an evidence grade (`rules/evidence-grades.md`). A CV score is **inferred**, because it estimates future data. A frozen holdout is closer to **confirmed**.
+- Is the goal worth pursuing? Use `se-feasibility`.
+- Cannot answer the seven questions? Use the decision tree mode of `se-clarify`.
+- Running experiments in parallel? Use `se-scheduling`. A GPU or dataset is a shared resource that only one run may hold at a time.
+- Hit a trap? Write a lesson with `se-epiphany`, especially a `dead_end` (tried A, fails because of B).
 
-## 完成條件
+## Done when
 
-- 七問已答，Gate 0 的 Problem Statement 已寫。
-- fold assignment 已保存且可用程式重建；leakage 測試通過。
-- Pipeline 可在 raw input 上 fit/predict，序列化後預測一致。
-- Champion 的改善大於 fold/seed noise，且有 segment 檢查。
-- Experiment Ledger 每個 run 都有唯一的主要改動與決策。
-- 可解釋性報告含 Global／Local、rank stability 與至少三種失敗模式，且無未標記的因果宣稱。
-- Model Card、inference contract、golden test、rollback 路徑齊備。
+- The seven questions are answered and the Gate 0 problem statement is written.
+- The fold assignment is saved and can be rebuilt by code, and leakage tests pass.
+- The pipeline can fit and predict on raw input, and predictions agree after serialization.
+- The champion's improvement is larger than fold and seed noise, with segments checked.
+- Every run in the ledger has a single main change and a decision.
+- The interpretability report covers global, local, rank stability and at least three failure modes, with no unlabelled causal claim.
+- The model card, inference contract, golden test and rollback path are complete.

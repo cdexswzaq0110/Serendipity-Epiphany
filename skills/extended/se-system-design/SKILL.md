@@ -1,227 +1,234 @@
 ---
 name: se-system-design
-description: 拿到需求文件或系統設計題目後的九階段流程——把文件讀成名詞動詞數字紅線四張清單、收斂範圍、五步估算得出第一個瓶頸假設、定實體與不變量、寫 API 契約、畫 request 旅程、挑 2-3 個瓶頸深挖、決資料層、跑韌性與可觀測性檢查表、交付取捨總表。當要設計一個系統、拿到 PRD 要寫架構文件、被問「這個系統怎麼設計」「怎麼擴展」「怎麼避免超賣」，或要評估既有架構的瓶頸時使用。
 metadata:
   tier: extended
+description: Turns a PRD, feature brief or system design question into a reviewed design document with capacity estimates, invariants, an API contract, 2-3 deep dives and a trade-off table. Also reviews an existing architecture to find its first bottleneck. Use when the user asks to design a system, write an architecture or technical design document, prepare for a system design interview, or asks "how would you design X", "how do we scale this", "how do we prevent overselling or double booking" or "where will this break first".
 ---
 
-# System Design — 九階段流程
+# System Design Document
 
-**這是可執行的流程，不是知識清單。** 每一步都有輸入、動作、產出、卡住時怎麼辦。
+Takes a requirement and produces a design another engineer can challenge: every number shows its arithmetic, every "must never happen" maps to a concrete protection, and every choice says what it gave up.
 
-適用：拿到 PRD 要寫架構文件 · 系統設計面試（45–60 分鐘） · 評估既有系統的瓶頸。
+This is a procedure, not a reading list. Work through the stages in order. Each one has an output that the next one needs.
 
-## 三種最常見的失敗
+## What to ask the user first
 
-| 失敗模式 | 症狀 | 這套流程怎麼擋 |
+Only one input is required: **what the system should do**. A PRD, a paragraph or a single interview question is enough.
+
+Pick the mode from the request. Do not ask which mode to use unless it is truly unclear.
+
+| Mode | Signals | Deliverable |
 |---|---|---|
-| **直接畫架構圖** | 還沒估算就開始擺 Redis、Kafka | Stage 2 強制先量化 |
-| **平均用力** | 每個元件都講一點，沒有一個講深 | Stage 6 強制挑 2–3 個瓶頸深挖 |
-| **只講好處** | 「用 cache 就快了」，不講它引入什麼 | 每個 Stage 的產出都要求寫出取捨 |
+| **Design** (default) | PRD, brief, "write the design doc" | Full ten-section document |
+| **Interview** | "interview", "45 minutes", a bare "design X" question | Same stages, shorter, with a time budget and talking points |
+| **Review** | An existing architecture, "what breaks first", "can this handle 10x" | Findings ranked by which limit is hit first |
 
-## 七條鐵律
+**Ask only what would change the design, at most 3 questions, in one message.** The four topics worth asking about:
 
-```
-1. 先估數字，再選架構
-2. 先找瓶頸，再加元件
-3. 不同 path 有不同保證
-4. 把不能錯的同步路徑縮到最小
-5. 平均值會騙人 —— 看 p95/p99、per-key、per-shard
-6. 每加一層，說出它引入什麼新故障模式
-7. 能用 index + query 解決的，不要先加 Redis
-```
+- **Scale:** daily active users, read/write ratio, peak shape, retention.
+- **Consistency:** which operations must never be wrong, and how stale other reads may be.
+- **Latency:** the budget for user-facing paths, and whether it is p95 or p99.
+- **Boundaries:** existing systems that must be kept or stay compatible.
 
-## 九個階段
+Never ask empty-handed. State the assumption and what would change it:
 
-```
-S0 需求預處理   → 名詞 / 動詞 / 數字 / 紅線 四張清單
-S1 範圍收斂     → FR（3–5 條）+ 明確的 Out of Scope
-S2 量化         → 五步估算 → 「第一個瓶頸假設」一句話
-S3 實體與資料   → Entity → 不變量 → 狀態機
-S4 API 契約     → 九項 Checklist 掃過
-S5 High-Level   → 一條 request 的完整旅程，先能跑
-S6 瓶頸深挖     → 挑 2–3 個，五段結構      ← 分數所在
-S7 資料層決策   → 存哪 / 怎麼分 / 怎麼複製 / 怎麼一致
-S8 韌性可觀測   → 檢查表跑一遍
-S9 Review 交付  → 取捨總表 + 風險 + 不涵蓋
-```
+- Bad: "How many DAU?"
+- Good: "I am assuming 1M DAU. Above roughly 20M I would revisit partitioning. Is that right?"
 
-**時間分配**
+Wait for an answer only when a wrong guess would mean redoing most of the design. Otherwise deliver with the assumptions stated, and put the questions in the closing message. Never stop because a number is missing.
 
-| 情境 | S0–S1 | S2 | S3–S4 | S5 | S6–S7 | S8 | S9 |
-|---|---|---|---|---|---|---|---|
-| 45 分鐘 | 5 | 3 | 7 | 10 | 15 | 3 | 2 |
-| 60 分鐘 | 6 | 4 | 8 | 12 | 20 | 6 | 4 |
-| 真實工作 | 半天 | 半天 | 1 天 | 1 天 | 2–3 天 | 1 天 | 半天 |
+Record every assumption in the deliverable: section 1.4 in Design, the Stage 1 heading in Interview, next to the open measurements in Review.
 
-> ⚠️ **最常見的時間分配錯誤**：High-Level Design 畫太久，Deep Dive 沒時間。
-> **High-Level Design 只要「能跑」就往下走。**
+## Seven rules
 
----
+1. Estimate first, choose architecture second.
+2. Find the bottleneck first, add components second.
+3. Different paths get different guarantees.
+4. Keep the synchronous path that must not fail as small as possible.
+5. Averages lie. Look at p95/p99, per key and per shard.
+6. For every component you add, name the new failure mode it brings.
+7. If an index and a query solve it, do not add a cache.
 
-## Stage 0 — 需求預處理
+## Label what you know
 
-把文件讀成四張清單：
+Readers cannot tell "measured" from "sounds right" unless you say so. Label every number or claim that a decision rests on. Use a Label column in tables and a short "(Assumed)" in prose. If a whole table shares one label, say so once above it.
 
-| 清單 | 抽什麼 | 變成什麼 |
+| Label | Meaning |
+|---|---|
+| **Given** | Stated by the user or their document |
+| **Measured** | Taken from real metrics or a test result the user supplied |
+| **Estimated** | Calculated here, including from Given inputs; the arithmetic is shown |
+| **Assumed** | Filled in by you; say what changes if it is wrong |
+
+Never write an estimate as if it had been measured. A figure from a load test nobody ran is a false statement, not a detail. If the document contains SQL, configuration or diagrams you did not run or render, say so in the risks.
+
+## The stages
+
+| Stage | Output |
+|---|---|
+| 0 Read the requirement | Four lists: nouns, verbs, numbers, red lines |
+| 1 Set the scope | 3-5 functional requirements and an explicit out-of-scope list |
+| 2 Quantify | Estimates, ending in one sentence naming the first bottleneck |
+| 3 Entities | Core entities, invariants, state machines |
+| 4 API contract | Endpoints checked against nine points |
+| 5 High-level design | One complete request journey per requirement |
+| 6 Deep dives | 2-3 bottlenecks, five parts each |
+| 7 Data layer | Where stored, how split, how replicated, how consistent |
+| 8 Resilience and observability | Checklist results, alerts |
+| 9 Review and deliver | Trade-off table, risks, final check |
+
+### Stage 0: Read the requirement
+
+| List | Extract | Becomes |
 |---|---|---|
-| **名詞** | 反覆被提到的名詞 | 候選 Entity |
-| **動詞** | 「使用者可以 ___」的句子 | 候選 API；**會改變世界狀態的就是 critical write path** |
-| **數字** | 使用者數、QPS、延遲要求、保留期限、檔案大小 | Stage 2 的估算輸入；沒寫的標 `?` |
-| **紅線** | 「不可以…」「必須…」「絕對不能…」 | **後面所有設計決策的最高優先級** |
+| **Nouns** | Things mentioned repeatedly | Candidate entities |
+| **Verbs** | "Users can ___" | Candidate APIs. Verbs that change the state of the world are the critical write path |
+| **Numbers** | Users, request rates, latency, retention, sizes | Inputs to Stage 2. Mark missing ones `?` |
+| **Red lines** | "must", "must not", "never" | Highest priority in every later decision |
 
-紅線範例：不可 double booking · 不得產生幻覺 · 訊息不可遺失 · 同一台車不能同時接兩單。
+Typical red lines: no double booking, no lost messages, one vehicle never holds two active trips.
 
-**卡住時**：文件太長 → 只讀「使用者故事」與「驗收條件」兩節。文件太短 → 直接跳 Stage 1，把缺的列成問題。
+Then ask: **what must already be true for this to work on day one?** Look for what the text implies but never mentions: how users sign in, where existing data comes from, whether the old process keeps running in parallel, who maintains reference data. A second system that still accepts bookings defeats a "no double booking" rule however good the design is. Record each gap as an assumption.
 
----
+If the text involves health, payment or other regulated data, note it now. The obligations to check go in the risks section.
 
-## Stage 1 — 範圍收斂
+Requirement very long: read user stories and acceptance criteria first, then search the rest for numbers and red lines. Very short: go straight to Stage 1 and turn the gaps into assumptions.
 
-### FR 寫 3–5 條，不要多
+### Stage 1: Set the scope
 
-格式：`使用者應該能夠 <動詞> <名詞>，<約束>`
+Write 3-5 functional requirements as `Users can <verb> <noun>, <constraint>`.
 
-- ✅ 使用者可以依 location（城市名）與 dates 搜尋 listings
-- ❌ 系統要支援搜尋功能
+- Good: "Users can search listings by city and dates"
+- Bad: "The system supports search"
 
-超過 5 條一定講不完，反而顯得沒有判斷力。真實工作可以多，但要標 P0／P1／P2。
+If a real project needs more than five, rank them P0/P1/P2 and design for P0.
 
-### 明確寫下 Out of Scope（最常被跳過，但最重要）
+Then write what is **out of scope**. This is the step most often skipped, and it is what keeps the design finishable.
 
-價值有三：對方知道你有判斷力 · 避免自己越畫越大收不回來 · 真實工作中保護排程。
+### Stage 2: Quantify
 
-### 只問會改變設計的問題
+Read [references/estimation-tables.md](references/estimation-tables.md) for the formulas, the bottleneck table and what to do without numbers.
 
-四類必問：**規模**（DAU、讀寫比、尖峰倍數、保留多久）· **一致性**（哪些操作絕對不能錯、可接受幾秒舊資料）· **延遲**（user-facing path 的 budget、p95 還是 p99）· **邊界**（跟現有系統的關係、可以改嗎、要向後相容嗎）。
+The output is not a pile of figures. It is three lines (average and peak request rate with read/write ratio, data volume, latency budget breakdown) followed by one sentence. In Review mode, skip a line that nobody has measured and that would change nothing.
 
-不要問：要支援手機嗎（假設要）· 用什麼語言（無關）· 預算多少（除非題目是成本優化）。
+> The first bottleneck in this system is most likely ___, because ___.
 
-**帶著假設去問，不要空手問**：
-❌「請問 DAU 多少？」
-✅「我假設 DAU 是 1000 萬，如果超過 5000 萬我會需要重新評估分片策略，請確認。」
+The bottleneck is whatever fails first as load or time increases. It may be an external provider or a manual step, not the database. When a red line is a separate problem, name it in a second sentence. Do not force both into one.
 
-> 這是 `rules/dispatch.md` 第 4 條 GIL 的落地：一次只鎖住人最少的時間。
+### Stages 3-5: Entities, API, high-level design
 
----
+Read [references/stages-3-5.md](references/stages-3-5.md). Three things are never skipped:
 
-## Stage 2 — 量化（五步估算）
+- Every entity whose state can be corrupted has at least one **invariant**.
+- Every API passes through the **nine-point check**.
+- Every component has a filled-in **"new problem it introduces"** cell.
 
-**這一步的產出不是一堆數字，而是一句話：「這個系統的第一個瓶頸最可能在 ___」。**
+Once the high-level design works end to end, move on. Polishing it is the most common way to run out of time for the deep dives.
 
-```
-Step 1 估 request rate   平均 QPS = DAU × 每人每天次數 ÷ 86,400；尖峰 = 平均 × 10
-Step 2 估資料量          row count × 單筆大小 × retention（再加 index 放大與副本）
-Step 3 估 latency budget 把 end-to-end 拆開：網路 / Gateway / App / Cache / DB / buffer
-Step 4 判斷第一個瓶頸    查下表
-Step 5 才決定擴展手段    查下表
-```
+### Stage 6: Deep dives
 
-**Step 4–5 的兩張查表**（系統形狀 → 第一個瓶頸；症狀 → 先想什麼、不要太早跳到什麼）見 [`references/estimation-tables.md`](references/estimation-tables.md)。
+Pick 2-3 and go deep, in this order: red lines that are hard to enforce, the Stage 2 bottleneck, then anything else worth the space. The bottleneck always gets a place. Read [references/deep-dive-patterns.md](references/deep-dive-patterns.md) to match symptoms to patterns.
 
-**產出必須有這三行**：平均／尖峰 QPS 與讀寫比 · 資料量與總量 · latency budget 拆解 —— 然後是那句「第一個瓶頸假設」。
-
-**卡住時**：完全沒數字 → 用量級替代。內部工具（幾千 DAU）→ 單一 PostgreSQL 就夠；消費級（千萬 DAU）→ cache + read replica；平台級（億級）→ sharding + 分區。
-
----
-
-## Stage 3–5 — 實體、API、High-Level
-
-**細節見 [`references/stages-3-5.md`](references/stages-3-5.md)。** 三件不能省的：
-
-- **每個 Entity 寫出不變量**（`<在什麼範圍內>，<什麼條件>必須永遠成立`）——這一步決定後面的一致性設計。
-- **九項 API Checklist 掃過一遍**；長任務一定用 202 模式。
-- **每個元件標註「引入什麼新問題」**——這一欄是資深與初級的分野。
-
-High-Level Design **只要能跑就往下走**，不要在這裡追求完美。
-
----
-
-## Stage 6 — 瓶頸深挖 ← 分數所在
-
-**挑 2–3 個，講深。不要每個都講一點。** 題目從 Stage 2 的「第一個瓶頸假設」來。
-
-**症狀 → 模式對照表**與**三組可直接套的 Deep Dive 組合**見 [`references/deep-dive-patterns.md`](references/deep-dive-patterns.md)。
-
-### 每個 Deep Dive 用同一個五段結構
+Each deep dive has the same five parts:
 
 ```markdown
-### Deep Dive N：<問題的一句話描述>
+### Deep dive N: <the problem in one sentence>
 
-**問題**       具體失敗場景，最好帶數字或時間線
-**方案比較**   | 方案 | 做法 | 優點 | 缺點 | 適合 |
-**選擇與理由** 我選 ___，因為 ___
-**代價**       這個選擇引入了 ___，我用 ___ 緩解
-**怎麼驗證**   監控 ___ 指標；如果 ___ 超過 ___ 就代表方案失效
+**Problem.** A concrete failure, with numbers or a timeline.
+**Options.** | Option | How it works | Pros | Cons | Fits when |
+**Choice.** I choose ___ because ___.
+**Cost.** This introduces ___. I mitigate it with ___.
+**How to verify.** Watch ___. If it passes ___, this choice has failed.
 ```
 
-> **方案比較一定要有一個「不佳」的選項並說明為什麼不佳**——這證明你真的比較過，不是背答案。
+Compare at least two real options, and include one you reject with the reason it fails *here*.
 
----
+### Stage 7: Data layer
 
-## Stage 7 — 資料層決策
+Read [references/data-layer.md](references/data-layer.md). Answer all four questions: where stored, how split, how replicated, how consistent. Finish with the invariant-to-protection table, one row for every invariant from Stage 3.
 
-**細節見 [`references/data-layer.md`](references/data-layer.md)。** 四個問題必須全部回答：存哪裡 · 怎麼分 · 怎麼複製 · 怎麼一致。
+### Stage 8: Resilience and observability
 
-兩條最容易錯的：
+Run through [references/resilience-checklist.md](references/resilience-checklist.md). Go deep only where this system is exposed. Always answer these four:
 
-- **先問「真的需要 shard 嗎」。** 資料量 < 幾 TB、QPS 幾千 → 先調 index／cache／read replica。
-- **把系統拆成 path，逐一決定一致性**（鐵律第 3 條）。Booking 走 CP，Browse 走 AP，不要整個系統套同一個保證。
+- Which operations compete for the same state, and what protects it?
+- What is dropped first under overload?
+- Does every external call have a timeout, and where did its value come from?
+- Does every state-changing operation have an idempotency key or a natural equivalent?
 
-產出必含 **Invariant → 保護機制對照表**。
+### Stage 9: Review and deliver
 
----
+In Design mode, write the document using [references/deliverable-template.md](references/deliverable-template.md). Interview and Review have their own structure, described below, and do not need the template. The trade-off table is the part reviewers use most:
 
-## Stage 8 — 韌性與可觀測性
-
-檢查表跑一遍就好，不需要每項深入。完整清單見 [`references/resilience-checklist.md`](references/resilience-checklist.md)。
-
-四個必答：
-
-- 哪些操作會競爭同一份狀態？用什麼保護？
-- 過載時先丟什麼？（重試請求 → 低優先級 → 非核心）
-- 每個外部呼叫都有 timeout 嗎？值怎麼定的？（下游 P99 的 2–3 倍）
-- 會改變狀態的操作有 idempotency key 嗎？
-
-**對症狀警告，不對原因警告**：❌ CPU > 80%　✅ 錯誤率 > 1%／P99 > 1 秒。
-
----
-
-## Stage 9 — Review 與交付
-
-交付文件固定十節，**第 9 節「取捨總表」是文件的價值所在**：
-
-| 決策 | 選擇 | 放棄了什麼 | 什麼情況下要重新評估 |
+| Decision | Chosen | Given up | Revisit when |
 |---|---|---|---|
 
-完整文件結構見 [`references/deliverable-template.md`](references/deliverable-template.md)。
+"Revisit when" needs a condition someone can observe, such as "peak writes exceed 3k/s", not "if we grow".
 
-### 交付前自問
+## Mode differences
 
-```
-□ 每個 FR 都有對應的流程嗎？
-□ 每條 Invariant 都有對應的保護機制嗎？
-□ 每個新增元件都寫了「解決什麼」和「引入什麼」嗎？
-□ Deep Dive 有比較過至少 2 個方案並說明為什麼不選另一個嗎？
-□ 有沒有過度設計？（能用 index + query 解決的，硬加了 Redis 嗎）
-□ 有沒有欠設計？（S2 判斷的第一個瓶頸，處理了嗎）
-□ 明確寫出「這一版不涵蓋什麼」了嗎？
-□ 有沒有把 secrets／API key／個資寫進文件？
-```
+### Interview
 
-## 與其他能力的關係
+Same order, less text. Show the time budget once at the top and spend the most time on deep dives.
 
-- 需求本身還模糊 → 先 `se-clarify` 設計樹模式，再回來走 Stage 0。
-- 這個系統做不做得出來、划不划算 → `se-feasibility`。
-- 設計定案後要拆成可執行的 Process → `se-design` 定接縫 → `se-scheduling` 派發。
-- 每個結論帶證據等級（`rules/evidence-grades.md`）：估算是**推論**，實測數字才是**已確認**。
+| Length | Stages 0-1 | 2 | 3-4 | 5 | 6-7 | 8 | 9 |
+|---|---|---|---|---|---|---|---|
+| 45 min | 5 | 3 | 7 | 10 | 15 | 3 | 2 |
+| 60 min | 6 | 4 | 8 | 12 | 20 | 6 | 4 |
 
-## 完成條件
+The interviewer plays the user here, so turn the scoping questions into lines the candidate can say, each with a fallback assumption.
 
-- 四張清單（名詞／動詞／數字／紅線）已產出。
-- FR 3–5 條，Out of Scope 已明確寫下。
-- 「第一個瓶頸假設」寫成了一句話。
-- 每條 Invariant 對應到一個具體保護機制。
-- 挑了 2–3 個 Deep Dive，每個五段完整，且至少比較過兩個方案。
-- 每個元件都寫了「引入什麼新問題」。
-- 取捨總表與「不涵蓋什麼」已寫。
+For each stage give what to say, one likely follow-up question with a short model answer, and what to draw where a drawing helps. Aim for 1,500-2,500 words of prose, not counting tables and code.
+
+- **Keep in full:** the bottleneck sentence, invariants with their protections, and the deep dives with a rejected option.
+- **Compress to a line or two:** the nine-point check (only the points that matter for this question), secondary flows, the resilience checklist.
+- **Cut first when time runs short:** Stage 8, then the second-best deep dive. Say which. The budget above uses the whole session, so introductions and the candidate's own questions come out of it.
+
+If the user wants to practise live, run one stage at a time and wait for their answer before giving feedback.
+
+### Review
+
+Do not redesign from scratch. Read [references/resilience-checklist.md](references/resilience-checklist.md) and [references/data-layer.md](references/data-layer.md) as well as the estimation file: most serious findings in small systems are missing protections, timeouts or backups, not load.
+
+1. Run Stages 0-2 against the current system as working notes. Prefer the user's measured metrics to estimates. The four lists do not go in the deliverable.
+2. For each component on the critical path, write its current load, its load at the growth the user expects, its limit and the headroom. Say where each limit comes from. If nobody has measured it, say so and give the measurement that would settle it.
+3. Check each red line against its actual protection.
+4. Rank the findings: a broken red line first, then possible permanent data loss, then other missing protections, then limits in the order they will be hit. For each one: evidence, effect on users, the smallest fix, the cost of that fix, and how to verify it.
+5. If someone has proposed a change, judge it: which measured problem it solves, what it adds, and accept, reject or "revisit when ___".
+6. Give a fix order that separates what to do now from what can wait.
+7. State what is fine as it is and should not be touched. If the system already has enough headroom, say that instead of inventing work.
+
+## Quality bar
+
+Check these before delivering, and fix what fails:
+
+- [ ] Every functional requirement has a numbered flow.
+- [ ] Every invariant has a specific protection, not "handled in application code".
+- [ ] Every added component says what it solves **and** what it introduces.
+- [ ] Every deep dive has all five parts and a rejected option.
+- [ ] The Stage 2 bottleneck is addressed in a deep dive.
+- [ ] Recomputing each estimate from its stated inputs gives the same figure, and the figure is the same everywhere it appears.
+- [ ] The estimates agree with each other: assumed rates multiplied by row and file sizes should roughly match any stated data volume.
+- [ ] No action that must happen at most once is retried after an unclear result.
+- [ ] Nothing is over-built: remove any component whose removal breaks no requirement at the estimated peak.
+- [ ] Assumptions, out-of-scope items and known risks are written down.
+- [ ] No secrets, API keys, personal data or real internal endpoints.
+
+In Interview mode, the flow and API items apply only to the parts kept in full. In Review mode, use the items on estimates, over-building, retries, assumptions and secrets; findings follow their own format above.
+
+## Output
+
+- **Design:** one Markdown file, `system-design-<name>.md`, in the ten-section template. Diagrams as Mermaid or plain text.
+- **Interview:** one Markdown file, `interview-<name>.md`, one heading per stage.
+- **Review:** one Markdown file, `architecture-review-<name>.md`: verdict, current and expected load against limits, ranked findings, fix order, verdict on any proposal, leave-alone list, main trade-off, assumptions and open measurements.
+
+If files cannot be created, give the document in the reply. Write in the user's language.
+
+Close with a short message: what fails first (a broken red line counts), the most consequential trade-off, and at most three assumptions most worth confirming. Do not repeat the document.
+
+## Limits
+
+- The output is AI-generated design advice, not a load test, security audit or compliance review. Have a qualified engineer review it before building anything where failure is costly.
+- Capacity thresholds in this skill are rules of thumb. Hardware, schema and query shape move them by a factor of several. Benchmark before committing money.
+- It does not write the implementation, look up current cloud prices or judge whether the product is worth building.
+- For payments, health or other regulated data, list the obligations that need checking in the risks section and send the user to a specialist.

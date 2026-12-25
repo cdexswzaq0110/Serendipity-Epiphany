@@ -41,7 +41,7 @@
             "shell": "bash",
             "command": "python \"${CLAUDE_PROJECT_DIR}/.claude/hooks/guard_branch.py\"",
             "timeout": 5,
-            "statusMessage": "檢查分支保護"
+            "statusMessage": "Checking branch protection"
           }
         ]
       },
@@ -54,7 +54,7 @@
             "shell": "bash",
             "command": "python \"${CLAUDE_PROJECT_DIR}/.claude/hooks/guard_branch.py\"",
             "timeout": 5,
-            "statusMessage": "檢查分支保護"
+            "statusMessage": "Checking branch protection"
           },
           {
             "type": "command",
@@ -62,7 +62,7 @@
             "shell": "bash",
             "command": "python \"${CLAUDE_PROJECT_DIR}/.claude/hooks/check_router.py\"",
             "timeout": 10,
-            "statusMessage": "檢查 Router 一致性"
+            "statusMessage": "Checking router consistency"
           },
           {
             "type": "command",
@@ -70,7 +70,7 @@
             "shell": "bash",
             "command": "python \"${CLAUDE_PROJECT_DIR}/.claude/hooks/check_memory.py\"",
             "timeout": 10,
-            "statusMessage": "檢查記憶層准入"
+            "statusMessage": "Checking memory admission"
           },
           {
             "type": "command",
@@ -78,7 +78,7 @@
             "shell": "bash",
             "command": "python \"${CLAUDE_PROJECT_DIR}/.claude/hooks/guard_critical.py\"",
             "timeout": 5,
-            "statusMessage": "檢查 backup tag"
+            "statusMessage": "Checking backup tag"
           },
           {
             "type": "command",
@@ -97,7 +97,7 @@
             "shell": "bash",
             "command": "python \"${CLAUDE_PROJECT_DIR}/.claude/hooks/guard_done.py\"",
             "timeout": 15,
-            "statusMessage": "結束前自檢"
+            "statusMessage": "Self-check before finishing"
           },
           {
             "type": "command",
@@ -118,7 +118,7 @@
             "shell": "bash",
             "command": "python \"${CLAUDE_PROJECT_DIR}/.claude/hooks/recall_lessons.py\"",
             "timeout": 5,
-            "statusMessage": "召回領悟帳本"
+            "statusMessage": "Recalling the lesson ledger"
           }
         ]
       },
@@ -130,7 +130,7 @@
             "shell": "bash",
             "command": "python \"${CLAUDE_PROJECT_DIR}/.claude/hooks/checkpoint.py\"",
             "timeout": 20,
-            "statusMessage": "檢查斷點"
+            "statusMessage": "Checking for a checkpoint"
           }
         ]
       }

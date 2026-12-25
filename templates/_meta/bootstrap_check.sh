@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Bootstrap 完成檢查——把 new_project_bootstrap.md 的核取方塊變成跑得起來的東西。
+# Bootstrap completion check: turns the checkboxes in new_project_bootstrap.md into something that runs.
 #
-# 為什麼要機械化：核取方塊靠人記得，而**第一條（版控）漏掉的代價是不可逆的**。
-# 2026-09-02 把這套配置帶進第一個真實專案時，就是因為還沒 git init，
-# 一個檔案被工具毀掉之後只能整份重寫（docs/lessons/0004）。
+# Why mechanize it: checkboxes depend on people remembering, and **missing the first one (version control) is
+# irreversible**. When this setup was brought into its first real project on 2026-09-02, git init had not been
+# run yet, and a file destroyed by a tool had to be rewritten from scratch (docs/lessons/0004).
 #
-# 用法：bash templates/_meta/bootstrap_check.sh [新專案路徑]
-#      不給路徑就檢查現在的目錄。
+# Usage: bash templates/_meta/bootstrap_check.sh [path to the new project]
+#        Without a path it checks the current directory.
 set -uo pipefail
 
 ROOT="${1:-$PWD}"
@@ -16,55 +16,59 @@ fail=0
 ok()   { pass=$((pass+1)); printf '  ok    %s\n' "$1"; }
 bad()  { fail=$((fail+1)); printf '  FAIL  %s\n' "$1"; [ -n "${2:-}" ] && printf '        → %s\n' "$2"; }
 
-printf '檢查 %s\n\n' "$ROOT"
+printf 'Checking %s\n\n' "$ROOT"
 
-# 1. 版控（第一條，因為它的失敗不可逆）
-# 注意：`git rev-parse` 會**往上層目錄找**，只要任何祖先是 repo 就會成立。
-# 所以必須比對 toplevel 是不是這個目錄本身——否則會對一個沒 init 的新專案誤放行。
+# 1. Version control (first, because failing it is irreversible)
+# Note: `git rev-parse` **searches parent directories**, so it succeeds if any ancestor is a repo.
+# Compare the toplevel with this directory itself, or a project without git init would pass by mistake.
 root_abs=$(cd "$ROOT" 2>/dev/null && pwd -P)
 top=$(git -C "$ROOT" rev-parse --show-toplevel 2>/dev/null)
 top_abs=$(cd "$top" 2>/dev/null && pwd -P)
 if [ -n "$top_abs" ] && [ "$top_abs" = "$root_abs" ]; then
-  ok "已 git init（repo 根目錄就是本專案）"
+  ok "git init done (the repo root is this project)"
   if [ -n "$(git -C "$ROOT" log --oneline -1 2>/dev/null)" ]; then
-    ok "已有至少一個 commit"
+    ok "at least one commit exists"
   else
-    bad "還沒有任何 commit" "git add -A && git commit -m 'chore: bootstrap'"
+    bad "no commit yet" "git add -A && git commit -m 'chore: bootstrap'"
   fi
 elif [ -n "$top_abs" ]; then
-  bad "這個目錄本身不是 repo（被上層的 $top_abs 涵蓋）" \
-      "在本目錄 git init —— 借用上層的版控等於沒有版控"
+  bad "this directory is not a repo itself (it is covered by $top_abs above it)" \
+      "run git init in this directory; borrowing a parent's version control is the same as having none"
 else
-  bad "不是 git repo" "先 git init —— 這條漏掉的代價不可逆，見 docs/lessons/0004"
+  bad "not a git repo" "run git init first; missing this one is irreversible, see docs/lessons/0004"
 fi
 
-# 2. 繼承來的配置
-[ -d "$ROOT/.claude" ] && ok ".claude/ 已複製" || bad ".claude/ 不存在"
-n_rules=$(ls "$ROOT"/.claude/rules/*.md 2>/dev/null | wc -l | tr -d ' ')
-[ "$n_rules" = "6" ] && ok "rules/ 六條都在" || bad "rules/ 有 $n_rules 條，應為 6"
+# 2. The inherited setup
+[ -d "$ROOT/.claude" ] && ok ".claude/ was copied" || bad ".claude/ does not exist"
+missing=""
+for r in core-rules dispatch evidence-grades git-workflow register thinking-boundary; do
+  [ -f "$ROOT/.claude/rules/$r.md" ] || missing="$missing $r"
+done
+[ -z "$missing" ] && ok "all six always-on rules are in rules/" || bad "missing from rules/:$missing"
 
-# 3. 專案自己的產出
-[ -f "$ROOT/CLAUDE.md" ] && ok "專案 CLAUDE.md 已產出" || bad "缺 CLAUDE.md"
+# 3. The project's own output
+[ -f "$ROOT/CLAUDE.md" ] && ok "the project's CLAUDE.md exists" || bad "CLAUDE.md is missing"
 if [ -f "$ROOT/CONTEXT.md" ]; then
-  terms=$(grep -c '^|' "$ROOT/CONTEXT.md" 2>/dev/null || echo 0)
-  if [ "$terms" -ge 5 ]; then ok "CONTEXT.md 有內容（$terms 列表格）"
-  else bad "CONTEXT.md 太空（$terms 列）" "至少填三到五個真的會用到的詞"; fi
+  # Count defined terms: "**Term**:" entries as in templates/CONTEXT.md, not the <Term> placeholders
+  terms=$(grep -cE '^\*\*[^<*][^*]*\*\*' "$ROOT/CONTEXT.md" 2>/dev/null)
+  if [ "${terms:-0}" -ge 3 ]; then ok "CONTEXT.md has content ($terms terms)"
+  else bad "CONTEXT.md is too empty (${terms:-0} terms)" "fill in at least three to five terms you will really use"; fi
 else
-  bad "缺 CONTEXT.md"
+  bad "CONTEXT.md is missing"
 fi
-[ -d "$ROOT/docs/lessons" ] && ok "docs/lessons/ 已建立" || bad "缺 docs/lessons/"
+[ -d "$ROOT/docs/lessons" ] && ok "docs/lessons/ exists" || bad "docs/lessons/ is missing"
 
-# 4. 敏感檔不進版控
+# 4. Sensitive files stay out of version control
 if [ -f "$ROOT/.gitignore" ] && grep -q "settings.local.json" "$ROOT/.gitignore"; then
-  ok ".gitignore 已含 settings.local.json"
+  ok ".gitignore includes settings.local.json"
 else
-  bad ".gitignore 沒擋 .claude/settings.local.json"
+  bad ".gitignore does not block .claude/settings.local.json"
 fi
 
-# 5. 這一份不該被複製過去
+# 5. This one did not need to be copied
 if [ -f "$ROOT/templates/_meta/new_project_bootstrap.md" ] && [ "$ROOT" != "$PWD" ]; then
-  printf '  note  新專案裡還留著 bootstrap 文件——用不到的 templates 可以刪\n'
+  printf '  note  the new project still has the bootstrap documents; templates you do not use can be deleted\n'
 fi
 
-printf '\n通過 %s／失敗 %s\n' "$pass" "$fail"
+printf '\nPassed %s / Failed %s\n' "$pass" "$fail"
 [ "$fail" -eq 0 ] || exit 1

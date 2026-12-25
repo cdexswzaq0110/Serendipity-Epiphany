@@ -1,64 +1,64 @@
-# Serendipity 2.1.0 整合：最終方案（採納 GPT 紅隊後）
+# Integrating Serendipity 2.1.0: Final Plan (after GPT's Red Team)
 
-前一版是 [01-plan](01-plan.md)，GPT 紅隊見 [02-gpt-redteam](02-gpt-redteam.md)。下面只寫修改後的決策與每條紅隊意見的處置。
+The previous version is [01-plan](01-plan.md), and GPT's red team is in [02-gpt-redteam](02-gpt-redteam.md). This document contains only the changed decisions and what was done with each red team finding.
 
-## 已完成
+## Done so far
 
-| commit | 內容 | 證據 |
+| Commit | Content | Evidence |
 |---|---|---|
-| `3233f57` | `sync_skills.py install --layout flat`；被取代清單改放 manifest 層的 `skills/extended/superseded.json`，不用 frontmatter；核心 `se-debug`、`se-minimal-implementation`、`se-work-order` 移植 main 的改進 | unittest 16/16 |
-| `6dfc5a9` | merge `origin/main`。hooks 暫用 main 的 Bash 版；常駐面用 main 的；skill 三方合併進 canonical；`.claude/skills` 改為 flat（26 個）；INDEX 合併；L0006 改號為 L0015；版本 2.1.0。`superseded.json` 暫時為空 | `selftest.sh` 135/135、check-router 與 check-memory 對本樹都是 0、unittest 16/16 |
+| `3233f57` | `sync_skills.py install --layout flat`; the superseded list moved to the manifest level in `skills/extended/superseded.json` instead of frontmatter; main's improvements ported to the core `se-debug`, `se-minimal-implementation` and `se-work-order` | unittest 16/16 |
+| `6dfc5a9` | merge `origin/main`. Hooks use main's Bash version for now; the always-on content is main's; skills merged three-way into canonical; `.claude/skills` became flat (26 skills); INDEX merged; L0006 renumbered L0015; version 2.1.0. `superseded.json` empty for now | `selftest.sh` 135/135, check-router and check-memory both 0 on this tree, unittest 16/16 |
 
-## 紅隊意見的處置
+## What was done with the red team findings
 
-| # | 處置 |
+| # | Action |
 |---|---|
-| 1、2 | 已做：`--layout flat`；同名時以核心為準並記錄在 manifest 的 `skipped`；被取代清單在 `superseded.json`，必須指向核心 skill，否則 build 失敗；有 round-trip 與竄改測試 |
-| 3 | 已做：`se-acquire`、`se-resume` 與 references 放進 canonical。router、guard-done、promote_skill 改讀 canonical，見 B |
-| 4、7 | B：135 條 selftest 斷言每一條都要有 Python 測試 ID 與對照表；移植期間兩套並跑，全部對齊後才刪 Bash |
-| 5 | 已採用：合併 commit 先用 main 的 Bash 版本並跑 selftest，下一個 commit 才換成 Python |
-| 6 | 已處理：main 對 v1 `se-debug` 的修改，用 base／up 三方合併進 `skills/extended/se-debug`（v1）；「補訊號」另外以改寫的方式放進核心 `se-debug` |
-| 8 | 合併時已抓到：check-router 擋下 `core-rules.md` 指向被取代的 skill。C 的引用盤點用機械化方式全 repo 搜尋 |
-| 9 | 採用：每道 gate 保留獨立的入口，共用 `hooklib`；checkpoint 照樣非同步，並與阻擋型 gate 分開 |
-| 10 | 採用：B 要交出環境變數相容表 |
-| 11 | 採用：`trigger-cases.md`、`run_eval.py`、`SE_EVAL` 視為一組。只跑 `--list`／`--parse-only`；要花額度的評測由使用者決定 |
-| 12 | 採用：promote 在暫存區 build、validate 之後才替換，失敗就回滾，並有失敗注入測試 |
-| 13、14 | 合併時已保留：`.gitignore` 的 `__pycache__/`、`*.pyc`；`dispatch.md` 用 main 的版本（自動合併，2.0.0 沒有改這個檔） |
+| 1, 2 | Done: `--layout flat`; on a name collision the core wins and it is recorded in `skipped` in the manifest; the superseded list in `superseded.json` must point to a core skill or the build fails; round-trip and tampering tests exist |
+| 3 | Done: `se-acquire`, `se-resume` and their references are in canonical. router, guard-done and promote_skill now read canonical, see B |
+| 4, 7 | B: each of the 135 selftest assertions needs a Python test ID and a mapping table. Both suites run side by side during the port, and Bash is deleted only after everything matches |
+| 5 | Adopted: the merge commit first uses main's Bash version and runs the selftest; the next commit switches to Python |
+| 6 | Handled: main's changes to the v1 `se-debug` went into `skills/extended/se-debug` (v1) through a three-way merge of base and up. "External signals" was rewritten separately into the core `se-debug` |
+| 8 | Caught during the merge: check-router blocked `core-rules.md` for pointing to a superseded skill. The reference audit in C searches the whole repo mechanically |
+| 9 | Adopted: every gate keeps its own entry point and shares `hooklib`; checkpoint stays asynchronous and separate from blocking gates |
+| 10 | Adopted: B must deliver a compatibility table of environment variables |
+| 11 | Adopted: `trigger-cases.md`, `run_eval.py` and `SE_EVAL` are treated as one unit. Only `--list` / `--parse-only` are run; the user decides about evaluations that cost quota |
+| 12 | Adopted: promote builds and validates in a staging area before replacing, rolls back on failure, and has failure injection tests |
+| 13, 14 | Already kept in the merge: `__pycache__/` and `*.pyc` in `.gitignore`; main's version of `dispatch.md` (merged automatically, since 2.0.0 did not change that file) |
 
-## 修正後的決策：被取代的 v1 內容「搬進」核心，不丟掉
+## Changed decision: superseded v1 content "moves into" the core and is not thrown away
 
-v1 的 `se-minimal-change`（131 行）與 `se-two-axis-review`（137 行，另有 `references/smell-baseline.md`）有核心版本沒有的方法：五件不得省略的事、`DEBT:` 標記、過度工程審查、接縫的判準、雙軸隔離審查的各個階段、finding 格式、「finding 是主張不是命令」。agents 也預載了它們：`process-worker` 預載 `se-minimal-change`，兩個 reviewer 預載 `se-two-axis-review`。
+The v1 `se-minimal-change` (131 lines) and `se-two-axis-review` (137 lines, plus `references/smell-baseline.md`) contain methods the core versions lack: five things that may never be skipped, the `DEBT:` marker, the overengineering review, criteria for seams, the phases of an isolated two-axis review, the finding format, and "a finding is a claim, not a command". Agents preload them as well: `process-worker` preloads `se-minimal-change`, and both reviewers preload `se-two-axis-review`.
 
-**做法（C1，Claude）**
+**Approach (C1, Claude)**
 
-- 把 v1 獨有的段落原文搬到對應核心 skill 的 `references/`，例如：
+- Move the sections unique to v1 unchanged into `references/` of the matching core skill, for example:
   - `se-minimal-implementation/references/v1-minimal-change.md`
-  - `se-spec-review/references/` 與 `se-quality-review/references/`：雙軸流程、finding 格式、`smell-baseline.md`
-- 核心 `SKILL.md` 本體維持在 Agora 注入上限（4,000 字）之內，只加上「需要完整做法時讀 references」的指標。
-- agents 的預載與引用、`core-rules.md`、`WORKFLOW.md`、`USAGE.md`、`DESIGN_RATIONALE.md`、ABLATION 的仲裁表改成指向核心名稱。
-- `superseded.json` 這時才列入 `se-minimal-change`、`se-two-axis-review`。v1 的 `se-debug`、`se-feasibility` 與核心同名，所以本來就以核心為準；它們獨有的段落一樣搬進核心的 references。
-- 歷史紀錄不改寫：lessons、ABLATION 的日誌列、`docs/eval/runs` 保留當時的名稱。
+  - `se-spec-review/references/` and `se-quality-review/references/`: the two-axis workflow, finding format, `smell-baseline.md`
+- The core `SKILL.md` stays within Agora's injection limit (4,000 characters) and only gains a pointer: read references when you need the complete method.
+- Agent preloads and references, `core-rules.md`, `WORKFLOW.md`, `USAGE.md`, `DESIGN_RATIONALE.md` and the arbitration table in ABLATION now point to the core names.
+- Only then does `superseded.json` list `se-minimal-change` and `se-two-axis-review`. The v1 `se-debug` and `se-feasibility` share their names with core skills, so the core already wins. Their unique sections move into the core's references as well.
+- History is not rewritten: lessons, history rows in ABLATION and `docs/eval/runs` keep the names of their time.
 
-## B：hooks 改寫成 Python（GPT，在獨立 worktree）
+## B: rewriting the hooks in Python (GPT, in a separate worktree)
 
-GPT 的實作報告見 [04-gpt-hooks-result](04-gpt-hooks-result.md)。驗收條件：
+GPT's implementation report is [04-gpt-hooks-result](04-gpt-hooks-result.md). Acceptance criteria:
 
-- 135 條斷言都有對應測試並且通過；
-- 2.0.0 漏判的案例（D3）通過；
-- 環境變數相容表；
-- 量測每次 Bash 呼叫的 hook 額外延遲（main 的 Bash 版 vs Python 版）；
-- 文件裡 hook 的名稱與指令更新完畢。
+- all 135 assertions have a matching test that passes;
+- the cases 2.0.0 missed (D3) pass;
+- a compatibility table of environment variables;
+- a measurement of the extra hook latency per Bash call (main's Bash version vs Python);
+- hook names and commands in the documents are updated.
 
-## E：下游（Claude，B 與 C 都合入之後）
+## E: downstream (Claude, after B and C are merged)
 
-在乾淨的 commit 上 `build` 2.1.0 bundle，再同步到：
+`build` the 2.1.0 bundle from a clean commit, then sync it to:
 
-- Agora `harness/se/`：cargo test，commit 到 main 並推送；
-- SE-Codex `.agents/skills/`：`se.py test`，推送到 `feat/se-v2-skills`。
+- Agora `harness/se/`: cargo test, commit to main and push;
+- SE-Codex `.agents/skills/`: `se.py test`, push to `feat/se-v2-skills`.
 
-最後 `feat/skills-bundle` 快轉到 `integrate/2.1` 並推送，PR #16 就可以合併。
+Finally `feat/skills-bundle` fast-forwards to `integrate/2.1` and is pushed, and PR #16 can be merged.
 
-## 未驗證（會寫進 PR）
+## Not verified (goes into the PR)
 
-- Claude Code 是否真的看不到巢狀的 `extended/`：flat 版面不論答案都正確，所以不另外花額度實測。
-- 核心 skill 的 description 在 Claude Code 的觸發率（維護契約 #8）：要跑多次 `claude -p`，由使用者決定。
+- Whether Claude Code really cannot see the nested `extended/`. The flat layout is right either way, so no quota is spent on testing it.
+- The trigger rate of the core skill descriptions in Claude Code (maintenance contract #8). It needs many `claude -p` runs, so the user decides.

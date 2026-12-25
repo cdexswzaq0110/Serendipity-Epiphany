@@ -1,108 +1,108 @@
 ---
 name: se-discovery
-description: 處理一個大到一個 Process 裝不下、而且連要問什麼都還不確定的工作——命名終點、廣度掃描、把未知切成決策節點、一次解一個、更新地圖，直到路清楚了再交棒給設計。只產決策，不產交付物。當工作太大太模糊、講不出「做完長什麼樣」、或發現規劃一直在原地打轉時使用。
+description: Handles work too big for one session where even the right questions are unclear. Names the destination, scans broadly, splits the unknowns into decision nodes, resolves one at a time and updates a map until the route is clear, then hands over to design. Produces only decisions, never deliverables. Use when work is too large and vague, when nobody can say what "done" looks like, or when planning keeps going in circles.
 metadata:
   tier: extended
 ---
 
-# Wayfind — 撥霧
+# Discovery
 
-**這是最重的流程。握得住的功能走 `se-design` 就好。**
+**This is the heaviest workflow. For a feature you can get your hands around, use `se-design`.**
 
-判準只有一條：**你講不講得出「做完長什麼樣」？** 講得出來就不要用這個。
+There is one test: **can you say what it looks like when it is done?** If you can, do not use this.
 
-**只產決策，不產交付物。** 這裡不寫程式、不寫規格。
+**It produces decisions, not deliverables.** No code and no specs are written here.
 
-## 地圖
+## The map
 
-一份 markdown，住在 repo 裡（`docs/maps/<主題>.md`），**不住在 context 裡**。
+A Markdown file that lives in the repo (`docs/maps/<topic>.md`), **not in the context**.
 
 ```markdown
-# 地圖：<主題>
+# Map: <topic>
 
-## 終點
-<一句話：這件事做完之後，世界有什麼不同。可以很模糊，但必須指向一個方向。>
+## Destination
+<One sentence: how the world is different once this is done. It may be vague, but it must point in a direction.>
 
-## 已知
-| 事實 | 證據等級 | 來源 |
+## Known
+| Fact | Evidence grade | Source |
 |---|---|---|
 
-## 決策節點
+## Decision nodes
 
-| # | 問題 | 型別 | 狀態 | 擋住誰 | 答案 |
+| # | Question | Type | Status | Blocks | Answer |
 |---|---|---|---|---|---|
-| D1 | | 事實／取捨／可行性／範圍 | open／answered／dropped | D3, D4 | |
+| D1 | | fact / trade-off / feasibility / scope | open / answered / dropped | D3, D4 | |
 
-## 前緣
-現在可以解的 Process：<清單>
+## Frontier
+Nodes that can be resolved now: <list>
 ```
 
-### 四種 Process 型
+### Four types of node
 
-| 型別 | 問的是 | 怎麼解 |
+| Type | Asks | How to resolve |
 |---|---|---|
-| **事實** | 世界是怎樣的 | 派 Thread 去查（程式碼、文件、網路） |
-| **取捨** | 我們要選哪一個 | 攤開選項與代價，**交給人**（GIL） |
-| **可行性** | 做不做得到 | `se-feasibility`，或做丟棄式原型 |
-| **範圍** | 這算不算在裡面 | 交給人 |
+| **Fact** | How is the world? | Look it up in code, docs or the web, or send a read-only agent |
+| **Trade-off** | Which do we choose? | Lay out the options and their costs, and **give it to a person** |
+| **Feasibility** | Can it be done? | `se-feasibility`, or a throwaway prototype |
+| **Scope** | Is this in or out? | Give it to a person |
 
-## 流程
+## Flow
 
 ```
-▸ Process 1  命名終點 → 廣度掃描 → 建立 Process → 連依賴 → 派 Thread Pool 查事實 Process → 停
-▸ Process 2..N  一個 Process 解一個 → 寫答案 → 更新地圖 → 重算前緣
-▸ 前緣穩定且終點講得出來了 → 交棒 se-design
+▸ Session 1     Name the destination → scan broadly → create nodes → link dependencies → look up fact nodes in parallel → stop
+▸ Session 2..N  One session resolves one node → write the answer → update the map → recalculate the frontier
+▸ The frontier is stable and the destination can be stated → hand over to se-design
 ```
 
-### Process 1：不要一次做完
+### Session 1: Do not finish everything
 
-命名終點、掃一遍、把霧切成 Process、把能平行查的事實 Process 派出去——然後**停**。
+Name the destination, scan once, cut the fog into nodes, start the fact lookups that can run in parallel, then **stop**.
 
-不要在同一個 Process 裡開始解 Process。解 Process 的狀態要活在地圖裡。
+Do not start resolving nodes in the same session. The state of that work must live in the map.
 
-### Process 2..N：一次一個
+### Sessions 2 to N: One at a time
 
-**一個 Process 只解一個 Process。**
+**One session resolves one node.**
 
-解完寫答案回地圖，重算前緣，結束這個 Process。下一個開新的。
+Write the answer back into the map, recalculate the frontier and end the session. Start a new one for the next node.
 
-## 兩個最容易搞錯的
+## The two easiest mistakes
 
-### 1. 把霧預先切成 ticket 大小
+### 1. Cutting the fog into task-sized pieces too early
 
-判準是「**現在能不能把問題講精準**」，不是「能不能回答」。
+The test is "**can the question be stated precisely now?**", not "can it be answered?".
 
-一個講得精準但答不出來的問題，是一個好 Process。
-一個講不精準的問題，切多細都還是霧——它需要的是先解一個上游的 Process。
+A question you can state precisely but cannot answer is a good node.
+A question you cannot state precisely stays fog however finely you cut it. It needs an upstream node resolved first.
 
-### 2. 一個 Process 想解好幾個
+### 2. Resolving several nodes in one session
 
-**狀態活在地圖裡，不活在 context 裡。** 一個 Process 解三個，第三個的品質會被前兩個的細節污染，而且下一個 Process 讀地圖時看不到那些推導。
+**State lives in the map, not in the context.** If one session resolves three nodes, the details of the first two contaminate the third, and the next session reading the map cannot see that reasoning.
 
-## 出界訊號
+## Signs you have reached the edge
 
-**想直接動手的衝動 = 你已經走到地圖邊界了，該交棒**，不是可以加速。
+**The urge to start building means you have reached the edge of the map and should hand over.** It is not permission to speed up.
 
-其他訊號：
+Other signs:
 
-| 訊號 | 意義 |
+| Sign | Meaning |
 |---|---|
-| 前緣連續兩輪沒有變小 | Process 切錯了，或有一個上游 Process 沒被看見 |
-| 一個 Process 解完沒有解鎖任何東西 | 它本來就不在關鍵路徑上，該 drop |
-| 節點超過 30 張 | 終點定得太大。切成兩個地圖 |
-| 開始想寫程式 | 交棒 `se-design` |
+| The frontier has not shrunk for two rounds | The nodes are cut wrongly, or an upstream node has gone unnoticed |
+| Resolving a node unlocked nothing | It was never on the critical path. Drop it |
+| There are more than 30 nodes | The destination is too big. Split it into two maps |
+| You want to write code | Hand over to `se-design` |
 
-## 交棒
+## Handover
 
-前緣穩定、終點講得出一句可觀察的話 → 交棒 `se-design`。
+When the frontier is stable and the destination can be stated in one observable sentence, hand over to `se-design`.
 
-交棒時帶過去：終點那一句、已答決策節點的**答案**（不是過程）、還開著但已判定不擋路的 Process。
+Take with you: that sentence, the **answers** (not the process) of resolved nodes, and any open nodes judged not to block the way.
 
-**地圖留在 repo**，不要刪。它是這件事為什麼長這樣的證據，也是 `se-epiphany` 的材料來源。
+**Leave the map in the repo.** Do not delete it. It is the evidence for why this work looks the way it does, and source material for `se-epiphany`.
 
-## 完成條件
+## Done when
 
-- 地圖存在於 `docs/maps/`，且每個 Process 有型別、狀態與（已答的）答案。
-- 事實 Process 的答案都帶證據等級與來源。
-- 取捨 Process 與範圍 Process 都是**人**答的，不是 AI 猜的。
-- 交棒時「做完長什麼樣」講得出一句可觀察的話。
+- The map exists in `docs/maps/`, and every node has a type, a status and, if answered, an answer.
+- Answers to fact nodes carry an evidence grade and source.
+- Trade-off and scope nodes were answered by **a person**, not guessed by an AI.
+- At handover, "what it looks like when done" can be said in one observable sentence.

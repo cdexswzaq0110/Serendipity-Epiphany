@@ -2,70 +2,59 @@
 id: L0005
 date: 2026-09-03
 outcome: useful
-tags: [量測, 判定, 除錯, 方法論]
+tags: [measurement, judging, debugging, method]
 anchors:
   - docs/eval/run_eval.py
   - .claude-plugin/plugin.json
 supersedes:
 source: self-observed   # self-observed | user-stated | external
 hits: 1
-generalizes_to: 用自己寫的判定條件，去判斷一個自己不熟悉的系統輸出
+generalizes_to: Using a check you wrote yourself to judge the output of a system you do not know well
 validated:
 ---
 
-# 系統說「壞了」的時候，第一個嫌疑犯是你的判定條件
+# When something reports "broken", the first suspect is your own check
 
-## 觸發情境
+## When this applies
 
-你寫了一段檢查去判斷某個系統有沒有正常運作，而它回報「沒有」。
-特別是：那個系統的輸出格式你不是完全熟悉。
+You wrote a check to decide whether a system works, and it says "no". Especially when you do not know that system's output format well.
 
-## 領悟
+## Lesson
 
-**同一輪工作裡，這件事發生了四次，四次都是判定條件錯，不是系統壞。**
+**In one round of work this happened four times, and all four times the check was wrong, not the system.**
 
-| # | 我的判定說 | 實際上 |
+| # | My check said | In reality |
 |---|---|---|
-| 1 | skill 路由 1/8，嚴重失效 | 案例用了代詞，乾淨 session 裡沒有指涉對象 |
-| 2 | 雙軸 review 沒有並行派發，是執行模型缺陷 | headless 環境**全程**不批次任何工具呼叫，量不到 |
-| 3 | 模型超過了 oracle 天花板 | 我把「當週 hazard」當成「未來 30 天標籤」的上界，定義就錯了 |
-| 4 | plugin 載入 0 個 skill，連官方預設佈局都失敗 | plugin skill 帶命名空間 `plugin-name:skill-name`，我用了 `startswith('se-')` |
+| 1 | Skill routing 1/8, a serious failure | The cases used pronouns, which refer to nothing in a clean session |
+| 2 | The two-axis review was not dispatched in parallel, a defect in the execution model | The headless environment **never** batches any tool call, so it could not be measured |
+| 3 | The model beat the oracle ceiling | I treated "this week's hazard" as an upper bound for "a label over the next 30 days"; the definition was wrong |
+| 4 | The plugin loaded 0 skills, and even the official default layout failed | Plugin skills are namespaced `plugin-name:skill-name`, and I used `startswith('se-')` |
 
-第 4 個最能說明問題：我連續測了三種佈局，全部回 `no`，於是準備去重構目錄結構——
-**差一步就要為了一個不存在的問題動整個 repo。** 印出完整清單才發現名字前面多了前綴。
+The fourth says the most. I tested three layouts in a row, all answered `no`, and I was about to restructure the directories. **One more step and I would have changed the whole repo for a problem that did not exist.** Printing the full list showed the extra prefix on the names.
 
-**共同形狀**：判定條件是我寫的，被判定的輸出格式是我猜的。猜錯的時候，
-錯誤會以「系統壞了」的形式出現，而且**看起來有憑有據**——有數字、有多次重複、
-甚至有跨三種配置的一致失敗。
+**The common shape:** I wrote the check and guessed the output format it judged. When the guess is wrong, the error shows up as "the system is broken", and **it looks well supported**, with numbers, repetitions and even consistent failure across three configurations.
 
-## 為什麼會撞到
+## Why it happened
 
-因為「檢查失敗」和「系統失敗」在輸出上長得一模一樣，而人的預設歸因是後者。
+"The check failed" and "the system failed" look exactly the same in the output, and people assume the second.
 
-更危險的是**一致的失敗**。第 4 次我測了三個佈局全部失敗，那個一致性讓我更確信是
-系統問題——但它其實只證明了我的判定條件在三次裡都一樣錯。**一致性不是正確性的證據，
-它只排除了隨機。**
+**Consistent** failure is even more dangerous. In the fourth case all three layouts failed, and that consistency made me more certain that the system was at fault. It only proved that my check was wrong in the same way three times. **Consistency is not evidence of correctness. It only rules out chance.**
 
-## 下次怎麼做
+## Next time
 
-1. **先印出原始輸出，再寫判定。** 不要用 `if X in list` 去問一個你沒看過的 list。
-   第一次一定要 `print(list)`。
-2. **失敗的形狀比失敗的比例重要。** 全軍覆沒（包括該過的對照組）幾乎一定是判定；
-   真實的系統缺陷通常是**部分**失敗。
-3. **判定要有第三個檔位。** PASS／FAIL 兩檔會把「測不到」誤報成「壞掉」。
-   第三檔（`unmeasured` / `INCONCLUSIVE`）必須由**儀器自檢的數字**決定，不是事後解釋。
-4. **對照組必須包含一個「已知會過」的案例。** 第 4 次如果我先測一個確定能載入的
-   內建 skill，會立刻發現名字格式不對。
+1. **Print the raw output before writing the check.** Do not ask `if X in list` about a list you have never seen. The first step is always `print(list)`.
+2. **The shape of a failure matters more than its rate.** When everything fails, including a control that should pass, it is almost certainly the check. Real defects usually cause **partial** failure.
+3. **A check needs a third outcome.** With only PASS and FAIL, "cannot be measured" is reported as "broken". The third (`unmeasured` / `INCONCLUSIVE`) must be decided by **a number from an instrument check**, not explained afterwards.
+4. **The controls must include a case known to pass.** In the fourth case, testing a built-in skill that certainly loads would have shown the name format at once.
 
-## 失效條件
+## Invalid when
 
-- 若判定改由系統本身提供的官方 API 回報（而不是自己解析輸出），第 1、4 點失效。
-- 若被測系統的輸出格式有正式 schema 且已驗證，本則降為低優先。
-- 第 3 點若被 `run_eval.py` 的三檔位機制吸收成常規做法，這一條可以從 lesson 移除。
+- The verdict comes from an official API of the system instead of output you parse yourself: points 1 and 4 no longer apply.
+- The output has a formal, validated schema: this drops to low priority.
+- The three-outcome mechanism in `run_eval.py` makes point 3 routine: that point can be removed.
 
-## 尚未驗證
+## Not verified yet
 
-**這則還沒做過 leave-one-out。** 依 `se-epiphany` 的四關，它過了 SCAN 與 MUTATE，
-**沒過 VALIDATE**——沒有證據說「把這條寫進常駐規則會減少這類錯誤」。
+**This has not been through leave-one-out.** Of the four gates in `se-epiphany` it passed SCAN and MUTATE **but not VALIDATE**. There is no evidence that making it an always-on rule would reduce this kind of error.
 
-所以它留在帳本，不升級。`validated` 欄位空著就是這個意思。
+So it stays in the ledger and is not promoted. That is what the empty `validated` field means.

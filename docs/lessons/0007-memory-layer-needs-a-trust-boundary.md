@@ -2,85 +2,67 @@
 id: L0007
 date: 2026-09-07
 outcome: useful
-tags: [記憶層, 信任邊界, 污染, 機制]
+tags: [memory, trust boundary, pollution, mechanism]
 anchors:
-  - .claude/hooks/check-memory.sh
+  - .claude/hooks/check_memory.py
   - .claude/skills/se-epiphany/SKILL.md
   - docs/lessons/INDEX.md
 supersedes:
 source: self-observed
 hits: 0
-generalizes_to: 任何會被後續決策自動讀取的儲存層，都需要來源標記與准入控制
+generalizes_to: Any store that later decisions read automatically needs a source label and admission control
 validated:
 ---
 
-# 記憶層是配置層，所以外部內容進去要有邊界，不能只靠當下的判斷
+# Memory is configuration, so outside content needs a boundary, not only judgement in the moment
 
-## 觸發情境
+## When this applies
 
-有東西要寫進 `docs/lessons/`、`CONTEXT.md` 或任何「以後會被自動召回」的地方，
-而它的內容不完全來自你自己的觀察。
+Something is about to be written to `docs/lessons/`, `CONTEXT.md` or anywhere else that will be recalled automatically later, and its content does not come entirely from your own observation.
 
-## 領悟
+## Lesson
 
-**長期記憶在 Agent 系統裡不是資料，是配置。** 一則 Lesson 被召回之後會改變後續每一次
-決策，效果等同於改了一行常駐規則——差別只在它是動態載入的。
+**In an agent system, long-term memory is not data. It is configuration.** Once a lesson is recalled it changes every later decision, just as if a line of an always-on rule had changed. The only difference is that it is loaded dynamically.
 
-所以「記憶被寫壞」跟「快取被寫壞」是兩種東西：
+So damaged memory and a damaged cache are two different things:
 
-| | 壞快取 | **髒記憶** |
+| | Bad cache | **Dirty memory** |
 |---|---|---|
-| 症狀 | 拋 Error，執行中斷 | **沒有症狀。** 拿著錯的前提繼續自主決策 |
-| 察覺 | 立刻 | 可能永遠不會 |
-| 修法 | 清空、重啟 | 溯源 → 回滾／補償 → 重校 |
+| Symptom | Raises an error, execution stops | **None.** Decisions continue on a wrong premise |
+| Noticed | At once | Possibly never |
+| Repair | Clear it, restart | Trace → roll back / compensate → recalibrate |
 
-**壞掉的東西會叫，髒掉的東西不會。**
+**A broken thing makes noise. A dirty one does not.**
 
-### 本地證據：一次無 gate 的外部寫入
+### Local evidence: one external write without a gate
 
-`cda8caa` 把一份外部的「10 個 Coding Agent tips」消化進記憶層，最後產出 L0006。
-那一次處理得很好——逐條覆蓋度對照、只有 4 條進 Skill、常駐面 0 變動。
+`cda8caa` digested an outside list of 10 tips for coding agents into the memory layer and produced L0006. It was handled well: compared item by item, only 4 went into skills, and nothing changed in the always-on content.
 
-**但整個過程沒有任何機制在把關。** 它成立是因為當時的判斷正確，不是因為有東西擋著。
-換一個 session、換一種心情、或那份外部清單寫得更有說服力一點，結果就可能不同。
+**But no mechanism guarded any of it.** It worked because the judgement at the time was right, not because something stood in the way. In another session, or with a more persuasive list, the result could have been different.
 
-**靠判斷的東西，遲早會在判斷不好的那一天出事。**
+**Whatever depends on judgement will fail one day when the judgement is poor.**
 
-## 為什麼會撞到
+## Why it happened
 
-因為 `ABLATION.md` 一直在管**數量**（常駐面不准長大、要填得出失敗證據），
-但沒有人管**來源**。
+`ABLATION.md` had always controlled **quantity** (always-on content may not grow, and needs failure evidence). Nobody controlled the **source**.
 
-而這兩件事會失聯：一則來自外部文章的說法，只要包裝成「這是我學到的教訓」，
-就能一路走完升級流程進到常駐面——它過得了「有沒有寫失敗證據」這一關，
-因為那一欄可以照抄別人的失敗。
+The two can come apart. A claim from an outside article, dressed up as "a lesson I learned", could pass the whole promotion procedure and become always-on. It would get through "is there failure evidence?" because that field can be filled with someone else's failure.
 
-## 下次怎麼做
+## Next time
 
-1. **每則 Lesson 標 `source`**：`self-observed` / `user-stated` / `external`。
-   判準是**證據**來自哪裡，不是**題目**來自哪裡。對外部清單做覆蓋度對照、自己得出
-   結論，那是 `self-observed`；照抄別人的建議，那是 `external`。
-2. **`external` 不得升級成常駐規則。** 外部說法沒有本地失敗證據。要進常駐面，
-   得先自己撞到一次——那時它就變成新的 `self-observed` 了。
-3. **這條寫成 hook，不要寫成散文。** `check-memory.sh` 在 `git commit` 前擋，
-   模型配不配合都會執行。判定條件寫得成 shell，就不該只是一段提醒。
-4. **溯源用 git 歷史，不要另建欄位。** 曾經想加 `used_in:` 記錄每次召回，
-   但那要靠手動追加，漏一次就不完整——**一份不完整的溯源紀錄比沒有更危險**，
-   它讓你以為盤過了。
+1. **Label every lesson with a `source`:** `self-observed` / `user-stated` / `external`. The test is where the **evidence** comes from, not the topic. Comparing an outside list and reaching your own conclusion is `self-observed`. Copying someone's advice is `external`.
+2. **`external` may not become an always-on rule.** An outside claim has no local evidence of failure. To become always-on it must first happen here, and then it is a new `self-observed` lesson.
+3. **Make this a hook, not prose.** `check_memory.py` blocks before `git commit` and runs whether or not the model cooperates. If a condition can be written as code, it should not be only a reminder.
+4. **Use git history for provenance, not another field.** We considered `used_in:` to record each recall, but it depends on someone adding to it by hand, and one omission makes it incomplete. **An incomplete provenance record is more dangerous than none,** because you believe you have checked.
 
-## 失效條件
+## Invalid when
 
-- 若 `docs/lessons/` 改由外部系統託管（向量庫、知識圖譜），`check-memory.sh` 的
-  frontmatter 檢查失效，准入控制要改在寫入介面。
-- 若某天真的出現「外部來源的說法在本地也撞到了」，那則會從 `external` 變成
-  `self-observed` 的新一則——本則的第 2 點要補充說明兩者怎麼銜接。
-- 這則的**框架**（記憶污染 vs 一般 bug、三步淨化）來自一份外部素材；
-  若那個框架被更好的取代，`references/purge.md` 要重寫，但第 1–3 點的本地證據不受影響。
+- `docs/lessons/` moves to an external system (a vector store, a knowledge graph): the frontmatter check in `check_memory.py` no longer works, and admission control must move to the write interface.
+- One day a claim from outside really does happen here: it changes from `external` to a new `self-observed` lesson, and point 2 should explain how the two connect.
+- The **framework** here (memory pollution versus an ordinary bug, three steps of purging) comes from an outside source. If a better one replaces it, `references/purge.md` must be rewritten, but the local evidence in points 1 to 3 is not affected.
 
-## 尚未驗證
+## Not verified yet
 
-**沒做過 leave-one-out。** 依 `se-epiphany` 的四關，它過了 SCAN（`cda8caa` 是具體實例）
-與 MUTATE（泛化成「任何會被自動讀取的儲存層」），**沒過 VALIDATE**——沒有證據說
-「有這條 hook 會減少污染」，因為本地還沒發生過真正的污染事件。
+**No leave-one-out.** Of the four gates in `se-epiphany` it passed SCAN (`cda8caa` is a concrete instance) and MUTATE (generalized to any store that is read automatically) **but not VALIDATE**. There is no evidence that the hook reduces pollution, because no real pollution has happened here yet.
 
-所以它留在帳本，機制放在 hook 與 skill，**常駐面 0 行**。`validated` 空著就是這個意思。
+So it stays in the ledger, the mechanism lives in a hook and a skill, and it adds **0 lines of always-on content**. That is what the empty `validated` means.

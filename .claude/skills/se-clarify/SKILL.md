@@ -1,162 +1,162 @@
 ---
 name: se-clarify
-description: 在投入之前把需求與想法釐清到可執行。三個模式——決策樹訪談（一輪問完整個前緣，逐輪推進直到沒有未展開的分支）、假設施壓（對已成形的方案跑固定軸線並強制收斂成最缺的證據）、問卷（答案在別人身上時，把決策變成一份給他填的文件）。當需求還模糊、一個方案要先被驗證前提再投入、要求可能有兩種讀法、或答案不在任何文件裡而在某個人身上時使用。
+description: Clarifies requirements and ideas until they can be acted on, before any investment. Three modes. Decision tree interview asks the whole frontier each round until no branch is left unexplored. Pressure test runs a formed plan through fixed angles and forces it down to the most missing piece of evidence. Questionnaire turns decisions into a document for whoever has the answers. Use when a requirement is still vague, when a plan's premises need testing first, when a request can be read two ways, or when the answer is in someone's head rather than any document.
 metadata:
   tier: extended
 ---
 
-# Grill — 盤問
+# Clarify
 
-**最常見的失敗是誤解，不是無能。** 你以為對方知道你要什麼，等到東西做出來，才發現他從頭到尾理解成另一件事。
+**The most common failure is misunderstanding, not incompetence.** You think the other side knows what you want, until the thing is built and it turns out they understood something else from the start.
 
-三個模式。開始前先判斷是哪一種：
+There are three modes. Decide which one applies before you begin:
 
-| 情況 | 模式 |
+| Situation | Mode |
 |---|---|
-| 需求還模糊，要一起想清楚 | **設計樹** |
-| 想法已成形，要先被戳破再投入 | **施壓** |
-| 答案在**別人**身上，不在你也不在文件裡 | **問卷** |
+| The requirement is vague and needs thinking through together | **Decision tree** |
+| The idea is formed and should be challenged before investing | **Pressure test** |
+| The answer is with **someone else**, not with you or in a file | **Questionnaire** |
 
 ---
 
-## 模式一：設計樹
+## Mode 1: Decision tree
 
-把整個決策空間畫成一棵樹：每個決策分出掛在它下面的決策。
+Picture the whole decision space as a tree, where each decision opens the ones that hang below it.
 
-**分輪進行。**
+**Work in rounds.**
 
-**前緣（frontier）** = 所有「前置條件已經確定」的決策——也就是你**現在**就能問、不必先猜還沒聽到的答案的問題。
+**The frontier** is every decision whose prerequisites are settled: the questions you can ask **now**, without guessing an answer you have not heard yet.
 
-**一輪把整個前緣問完。** 每題編號，每題附上你的推薦答案。然後**等使用者回答**再進下一輪。
+**Ask the whole frontier in one round.** Number each question and give your recommended answer. Then **wait for the user** before the next round.
 
 ```
-❓ **Q1** — **<問題標題>**：<問題本體，可以是多段，可以附選項>
+❓ **Q1** - **<question title>**: <the question; may run to several paragraphs or include options>
 
-➡️ <你的推薦答案＋一句理由與代價>
+➡️ <your recommended answer, with one sentence on why and what it costs>
 ```
 
-每一輪的回答會**重塑整棵樹**：確定的決策把前緣往外推，解鎖原本被它擋住的問題。重算前緣，問下一輪。
+Each round of answers **reshapes the tree**. Settled decisions push the frontier outward and unlock questions they were blocking. Recalculate the frontier and ask the next round.
 
-**一個答案取決於本輪還沒回答的問題 → 它屬於下一輪，不是這一輪。**
+**If a question depends on one not yet answered this round, it belongs in the next round.**
 
-### 事實你查，決策他決
+### You look up facts; the user makes decisions
 
-**找事實是你的工作，永遠不是使用者的。**
+**Finding facts is your job, never the user's.**
 
-前緣問題需要環境裡的事實（檔案系統、工具、版本、既有實作）→ **派一個 Thread 去查**，不要問使用者你自己查得到的東西。
+If a frontier question needs a fact from the environment (the file system, tools, versions, existing code), **look it up or send a read-only agent**. Do not ask the user something you can find out.
 
-**不要為此卡住**：一個進行中的探索是一個未確定的前置條件，所以只有它下游的問題要等；**其餘的前緣現在就問**。
+**Do not let that block you.** An investigation in progress is an unsettled prerequisite, so only questions that depend on it wait. **Ask the rest of the frontier now.**
 
-### 對話規則
+### Conversation rules
 
-- 一次一個決策，附推薦答案、理由與主要代價。
-- 使用者提問或表示不理解 → **暫停原問題，先解釋**。解釋完可以在最後給建議選項，但不要用選項框——那會蓋掉你的解釋。
-- 多個名詞可以一次解釋、一次給多個選項、允許複選。
-- 使用者完全不熟悉時，從零說明並給推薦方案，**不要把技術調查丟回去給他**。
+- Treat each decision separately, with a recommendation, a reason and the main cost.
+- If the user asks something or does not understand, **pause the question and explain first**. You may suggest options at the end, but not in an option picker, because that covers up the explanation.
+- You may explain several terms at once, offer several options and allow multiple choices.
+- If the user is completely unfamiliar with the topic, explain from zero and recommend a plan. **Do not hand the technical research back to them.**
 
-### 結束條件
+### When it ends
 
-**前緣空了**：設計樹的每個分支都拜訪過，沒有任何東西被默默假設掉。
+**When the frontier is empty:** every branch of the tree was visited and nothing was silently assumed.
 
-**在使用者確認你們達成共識之前，不得開始動作。**
+**Do not start acting until the user confirms that you agree.**
 
 ---
 
-## 模式二：施壓
+## Mode 2: Pressure test
 
-對象是一個**已經成形**的想法、計畫、選型或商業判斷。目標不是把它打死，是**在投入之前找出最缺的那塊證據**。
+The subject is an idea, plan, technology choice or business judgement that is **already formed**. The goal is not to kill it. It is to **find the most missing piece of evidence before investing**.
 
-### 五軸
+### Five angles
 
-一輪跑完，每軸一到兩句，不寫長文：
+Cover all five in one pass, one or two sentences each. No essays:
 
-| 軸 | 問什麼 |
+| Angle | Ask |
 |---|---|
-| **前提** | 這件事成立需要哪些假設？哪一個假設垮了整件事就垮？ |
-| **反例** | 什麼情況會讓它失敗？有沒有人試過同樣的事而失敗了？ |
-| **成本** | 真實成本是什麼——不只錢，還有時間、維護、認知負擔、機會成本？ |
-| **替代** | 有沒有更小的東西能買到八成的價值？「什麼都不做」的結果是什麼？ |
-| **可逆** | 做錯了退得回來嗎？退回的成本多高？ |
+| **Premises** | What must be true for this to work? Which assumption, if it falls, brings everything down? |
+| **Counter-examples** | What would make it fail? Has anyone tried the same thing and failed? |
+| **Cost** | What does it really cost, in money, time, maintenance, mental load and lost opportunity? |
+| **Alternatives** | Would something smaller buy 80% of the value? What happens if nothing is done? |
+| **Reversibility** | If it is wrong, can you go back, and at what cost? |
 
-### 強制收斂
+### Force a conclusion
 
-五軸跑完**必須**收斂成三行，不能停在「以上供參考」：
+After the five angles you **must** converge on three lines. "For your reference" is not an ending:
 
 ```
-最缺的證據：<一句話，具體到能去查>
-今天第一步：<兩分鐘內做得到的動作>
-可信度：<高／中／低>，因為 <一句話>
+Most missing evidence: <one sentence, specific enough to go and check>
+First step today: <something that takes two minutes>
+Confidence: <high / medium / low>, because <one sentence>
 ```
 
-沒有這三行的施壓等於沒做。
+A pressure test without these three lines did not happen.
 
-### 缺口分級（要求有兩種讀法時用）
+### Grading gaps (when a request can be read two ways)
 
-一個要求可能有多種解讀時，把缺口分三級：
+When a request has several readings, sort the gaps into three levels:
 
-| 級 | 定義 | 動作 |
+| Level | Definition | Action |
 |---|---|---|
-| **A** | 猜錯要重做 | **問**（上限 3 個） |
-| **B** | 猜錯要改，但不用重來 | 宣告假設，往下做 |
-| **C** | 猜錯無所謂 | 直接決定，不提 |
+| **A** | A wrong guess means redoing the work | **Ask** (at most 3) |
+| **B** | A wrong guess means a change, but not starting over | State the assumption and continue |
+| **C** | A wrong guess does not matter | Decide it yourself, without mentioning it |
 
-**只問 A 級，上限三個。** 其餘明確宣告假設然後往下做——這是 GIL 的落地：一次只鎖住人最少的時間。
+**Ask only level A, at most three.** State your other assumptions and carry on. A person's attention is the scarcest resource, so take as little of it as possible.
 
 ---
 
-## 模式三：問卷
+## Mode 3: Questionnaire
 
-答案在**某個人**身上（領域專家、客戶、另一個團隊的同事），你猜出來的東西會被當成事實記下去——那比沒答案更貴。
+The answer is with **a specific person**, such as a domain expert, a client or a colleague on another team. If you guess, the guess gets written down as fact, and that costs more than having no answer.
 
-### 先盤問「這次寄送」，不是主題
+### First question the mailing, not the topic
 
-問你自己（或使用者）這幾題，決定問卷長什麼樣：
+Ask yourself or the user the following, because the answers decide what the questionnaire looks like:
 
-1. **要給誰填？** 他的語域是 L1 還是 L3？（`rules/register.md`）
-2. **你需要拿回什麼？** 具體到「拿到之後我就能做 X」。
-3. **他會怎麼填？** 非同步自己填，還是你們一起開會走一遍？
-4. **他不填會怎樣？** 這決定要不要給預設值與截止點。
+1. **Who will fill it in?** Do they speak L1 or L3 language? (`rules/register.md`)
+2. **What do you need back?** Be as specific as "once I have it, I can do X".
+3. **How will they fill it in?** Alone, or in a meeting with you?
+4. **What if they never reply?** This decides whether to include defaults and a deadline.
 
-### 產出
+### Output
 
-一份 Markdown 問卷，寄出去就能填：
+A Markdown questionnaire that can be filled in as soon as it is sent:
 
 ```markdown
-# <主題> — 請你幫我確認幾件事
+# <Topic>: a few things I need you to confirm
 
-> 背景：<兩三句，用對方的語域>
-> 我需要這些答案來：<做什麼>
-> 大約需要：<N> 分鐘
+> Background: <two or three sentences in the reader's language>
+> I need these answers so that I can: <do what>
+> Takes about: <N> minutes
 
-## 1. <問題標題>
+## 1. <Question title>
 
-<問題本體，用對方聽得懂的話>
+<The question, in words the reader understands>
 
-- [ ] 選項 A — <一句後果>
-- [ ] 選項 B — <一句後果>
-- [ ] 其他：＿＿＿＿
+- [ ] Option A - <one consequence>
+- [ ] Option B - <one consequence>
+- [ ] Other: ________
 
-_如果不確定_：<你的預設假設是什麼，以及照這個做的後果>
+_If you are not sure_: <the default assumption, and what follows from it>
 
 ---
 
-## 我這邊的假設（如果沒回覆，我會照這個做）
+## My assumptions (I will go with these if I do not hear back)
 
-| 項目 | 假設 | 錯了的代價 |
+| Item | Assumption | Cost if wrong |
 |---|---|---|
 ```
 
-### 邊界
+### Boundaries
 
-- **問卷是收集答案，不是取得核准。** 對方回答了不等於他核准了範圍。核准要另外明確走一次。
-- 每題附「不確定的話我會怎麼做」——這讓沒回覆也不會卡住。
-- 回填後，答案落到規格或計畫裡，並標明**來源是誰、什麼時候答的**（`core-rules` 第 2 條）。
+- **A questionnaire collects answers. It does not obtain approval.** An answer is not agreement to the scope; get approval explicitly and separately.
+- Every question says "if you are not sure, here is what I will do", so no reply never means no progress.
+- When answers come back, put them in the spec or plan with **who answered and when** (core rule 2).
 
 ---
 
-## 三個模式共通的禁止事項
+## Never, in any mode
 
-- 不得為了顯得認真而多問。**每個問題都要能改變產出**，不能就刪掉。
-- 不得把你查得到的事實包裝成問題丟回去。
-- 不得在使用者確認共識之前開始實作。
-- 不得一次丟出三個以上需要人拍板的決策（GIL）。
+- Do not ask extra questions to look thorough. **Every question must be able to change the output.** If it cannot, delete it.
+- Do not dress up a fact you could look up as a question.
+- Do not start implementing before the user confirms the agreement.
+- In the pressure test, do not put more than three decisions to a person at once.

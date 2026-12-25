@@ -1,13 +1,11 @@
-# 配置元件責任與維護契約
+# Components and Maintenance Rules
 
-入口敘述在根目錄 [`CLAUDE.md`](../CLAUDE.md)。**改動這套配置本身時**的元件責任與 8 條維護契約在
-[`rules/harness-maintenance.md`](rules/harness-maintenance.md)——讀到 `.claude/`、`docs/lessons/`、`docs/eval/`
-底下的檔案時自動載入，平常寫程式不佔 context。
+The introduction is in the root [`CLAUDE.md`](../CLAUDE.md). What each component is responsible for, and the eight maintenance rules **for changing this setup itself**, are in [`rules/harness-maintenance.md`](rules/harness-maintenance.md). That file loads automatically when you read files under `.claude/`, `docs/lessons/` or `docs/eval/`, and takes no context during ordinary coding.
 
-設計原則：**Skills 厚，Runtime 薄**——常駐面只放每次工作都成立、而且與模型預設行為不同的約束。
+Design principle: **thick skills, thin runtime.** The always-on part holds only constraints that apply to every piece of work and differ from the model's default behaviour.
 
-## Runtime Context
+## Runtime context
 
-不把每次對話或 Subagent 摘要寫成專案內的影子文件。Claude Code 的 session／task 機制處理暫態狀態；值得長期保存的內容進入 `docs/lessons/`、ADR、模板文件或測試證據。
+Do not write conversation or subagent summaries into shadow documents inside the project. Claude Code's session and task mechanisms handle temporary state. What deserves long-term keeping goes to `docs/lessons/`, ADRs, template documents or test evidence.
 
-純過渡的交接筆記寫到 OS 暫存目錄，**不進 repo**。
+Purely transitional handover notes go in the OS temp directory, **not in the repo**.

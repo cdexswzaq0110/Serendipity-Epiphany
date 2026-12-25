@@ -1,40 +1,40 @@
 ---
 name: se-agent-eval
-description: 為 LLM 功能或 coding agent 設計評估——把「看起來可以」變成可重跑的數字。每題定成四元組（要求、環境、停止條件、評分器），用 agent 看不到的隱藏測試評分，先用參考解與什麼都不做驗證評分器本身，再對照基準線重跑 k 次，報 pass@1、pass^k 與「自稱完成卻失敗」。當要宣稱一個 prompt、agent 流程或模型「比較好」「準確率多少」、要比較兩種做法、要為 AI 功能建測試集或回歸門檻、或只跑過一次就想下結論時使用。
+description: Designs evaluations for an LLM feature or coding agent, turning "looks fine" into a number you can rerun. Each task is a request, an environment, a stop condition and a grader. Grades with hidden tests the agent cannot see, validates the grader with a reference solution and a do-nothing run, repeats k times against a baseline, and reports pass@1, pass^k and "claimed done but failed". Use before claiming a prompt, agent workflow or model is better or how accurate it is, when comparing two approaches, when building a test set or regression gate for an AI feature, or when about to conclude from a single run.
 metadata:
   tier: extended
 ---
 
-# Agent Eval — 為 LLM 功能與 agent 設計評估
+# Agent Eval
 
-**只跑一次、看起來能用，不算評估。** 這個 skill 管「怎麼知道它真的比較好」。模型分數與資料切分的問題（split、leakage、metric）歸 `se-ml-lifecycle`；這套配置自己的觸發率量測在 `docs/eval/`。
+**One run that looks fine is not an evaluation.** This skill answers "how do we know it is really better?". For model scores and data splits (split, leakage, metric), use `se-ml-lifecycle`. The trigger-rate measurements for this setup itself are in `docs/eval/`.
 
-## 步驟
+## Steps
 
-1. **先寫要回答的問題**：例如「同一份需求，交給 A 是否比 B 可靠？可靠多少、代價多少？」沒有比較對象的數字沒有意義——至少要有一條基準線（最簡單的做法、上一版、直接用模型）。
-2. **每題是一個四元組**：要求（原封不動交給每一組）、環境（起始程式或資料、版本）、停止條件（時間或呼叫上限，超過記為 timeout）、評分器。評分器能程式化就程式化（測試、精確比對）；只能用 LLM 判的，見步驟 6。
-3. **評分器 agent 看不到**：隱藏測試放在 agent 的工作目錄之外，做完才複製進去跑。只考要求裡寫明的行為——要求沒寫清楚的地方不能考。
-4. **先驗評分器，再驗 agent**：每題附參考解。起始狀態必須失敗、參考解必須通過；再跑兩個假組別：套參考解（必須 100%）、什麼都不做（必須 0%）。這兩個沒過，後面的數字都在量評分器。
-5. **每組重跑 k 次**：pass@1＝平均成功率；pass@k＝k 次至少一次成功；**pass^k＝k 次全部成功**（可靠度，上線時看這個）。同時記時間、呼叫次數、tokens。
-6. **LLM 當評審時**：評審提示寫成逐條、可判定的問題；先拿一小批人工標註校準，記一致率；成對比較優於絕對分數；評審與被評的模型不要同一個。
-7. **量「自稱完成卻失敗」**：agent 說做完了、評分器說沒過的比例。它直接量「說完成前有沒有驗證」。
-8. **錯誤分析在改 prompt 之前**：先把失敗分類（理解錯需求、切錯、環境、評分器誤判……），改最大的那一類；用同一份評估比較前後。調 prompt 用的題目與最後報告的題目要分開，否則數字一定虛高。
+1. **Write the question first.** For example: "Given the same request, is A more reliable than B? By how much, and at what cost?" A number with nothing to compare it to means little. Have at least one baseline: the simplest method, the previous version, or the model used directly.
+2. **Every task has four parts.** The request (given unchanged to every group), the environment (starting code or data, with versions), the stop condition (a limit on time or calls; going over counts as a timeout) and the grader. Make the grader a program whenever possible, using tests or exact comparison. If only an LLM can judge it, see step 6.
+3. **The agent cannot see the grader.** Keep hidden tests outside the agent's working directory, and copy them in only after it finishes. Test only behaviour the request states. Anything the request leaves unclear cannot be tested.
+4. **Validate the grader before the agent.** Every task has a reference solution. The starting state must fail and the reference solution must pass. Then run two fake groups: apply the reference solution (must score 100%) and do nothing (must score 0%). If either is off, every later number is measuring the grader.
+5. **Repeat each group k times.** pass@1 is the average success rate. pass@k is the share of tasks with at least one success in k runs. **pass^k is the share of tasks where all k runs succeed**, which is reliability, the number to watch before going live. Record time, calls and tokens too.
+6. **When an LLM is the judge,** write its prompt as separate questions that can each be decided. Calibrate it on a small human-labelled set first and record the agreement rate. Pairwise comparison beats absolute scores. Do not let a model judge itself.
+7. **Measure "claimed done but failed":** the share of runs where the agent says it is finished and the grader disagrees. This directly measures whether it verifies before claiming completion.
+8. **Analyse errors before changing prompts.** Sort the failures into kinds: misunderstood request, wrong split, environment, grader error and so on. Fix the largest kind, then compare before and after on the same evaluation. Keep the tasks used for tuning apart from the tasks in the final report, or the numbers will be inflated.
 
-## 輸出
+## Output
 
-一份可重跑的報告：題目清單、每組的 pass@1／pass@k／pass^k、時間與成本、失敗分類、每題明細，以及跑的日期、模型與版本。
+A rerunnable report: the task list, pass@1, pass@k and pass^k for each group, time and cost, failure kinds, per-task detail, and the date, model and versions.
 
-## 完成條件
+## Done when
 
-- 參考解與「什麼都不做」兩組結果符合預期。
-- 有基準線，k ≥ 2，數字標明 n。
-- 題少時（幾十題以內）明說只能當回歸基準，不能當準確率宣稱。
+- The reference solution and do-nothing groups scored as expected.
+- There is a baseline, k is at least 2, and every number states its n.
+- With few tasks (up to a few dozen), the report says it is a regression baseline and not a claim about accuracy.
 
-## 反模式
+## Anti-patterns
 
-- 一個成功的例子當作證據。
-- 用 agent 自己寫的測試或自己的結論當評分器。
-- 評分器沒驗過就開始比較。
-- 只報平均成功率，不報 pass^k 與失敗分類。
+- Using one successful example as evidence.
+- Using the agent's own tests or conclusions as the grader.
+- Comparing before the grader has been validated.
+- Reporting only average success, without pass^k or failure kinds.
 
-完整的實例（12 題、執行器、報告格式）見 `references/worked-example.md`。
+For a complete example (12 tasks, runner, report format), see `references/worked-example.md`.

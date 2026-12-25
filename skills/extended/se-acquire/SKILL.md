@@ -1,146 +1,134 @@
 ---
 name: se-acquire
-description: 處理一個這套配置從沒處理過的領域——先承認沒有現成能力、查其他專案學過什麼、借最近的既有方法、定好怎麼驗證再動手，做完後把有效的做法記成候選 skill，重複出現三次才升級成正式能力。當任務不屬於任何既有 skill 的範圍、是一個全新的領域或工具、或使用者要做的事這套配置從來沒做過時使用。
+description: Handles a domain this setup has never dealt with. Admits there is no ready capability, checks what other projects learned, borrows the nearest existing method, defines verification before acting, then records what worked as a candidate skill that is promoted only after three repeats. Use when a task fits no existing skill, involves a brand new domain or tool, or is something this setup has never done.
 metadata:
   tier: extended
 ---
 
-# Acquire — 習得
+# Acquire
 
-**這是學習新技能的地方。** 其他 skill 處理已知的問題；這個 skill 處理「還沒有 skill 的問題」，
-並且讓那一次的經驗有機會變成下一次的能力。
+**This is where new skills are learned.** The other skills handle known problems. This one handles problems that have no skill yet, and gives that one experience a chance to become a capability next time.
 
-不是保證做對。是保證**做法有紀律、結果有證據、經驗不白費**。
+It does not promise to get things right. It promises **a disciplined method, evidence for the result and experience that is not wasted**.
 
 ---
 
-## 什麼時候不是這個
+## When this is the wrong skill
 
-| 情況 | 該用 |
+| Situation | Use |
 |---|---|
-| 領域熟，只是需求還講不清楚 | `se-clarify` |
-| 領域熟，但工作大到講不出「做完長什麼樣」 | `se-discovery` |
-| 領域熟，已經知道要切成哪幾片 | `se-design` |
-| **領域本身是新的**——沒有任何 skill 覆蓋它 | **這裡** |
+| Familiar domain, but the requirement is still unclear | `se-clarify` |
+| Familiar domain, but the work is too big to say what done looks like | `se-discovery` |
+| Familiar domain, and you know how to slice it | `se-design` |
+| **The domain itself is new** and no skill covers it | **Here** |
 
-判準一條：**把任務講給既有 skill 的 description 聽，有沒有任何一個會說「這是我的」？** 沒有，就是這裡。
+One test: **read the task to the descriptions of the existing skills. Would any of them say "that's mine"?** If not, you are in the right place.
 
 ---
 
-## 第 0 步：承認不知道（自我理解）
+## Step 0: Admit what you do not know
 
 ```bash
 python .claude/tools/capabilities.py
 ```
 
-讀「我會什麼」與「結構上做不到的」兩段，然後**明說**：
+Read the sections on what this setup can do and what it structurally cannot do. Then **say it plainly**:
 
-> 這個任務不在任何既有 skill 的範圍內。以下是在沒有現成能力的情況下的做法，
-> 結論的證據等級一律從「推論」起算，直到驗證過。
+> This task is outside every existing skill. What follows is an approach without a ready capability.
+> All conclusions start at evidence grade "inferred" until they are verified.
 
-**這一步不能省。** 在新領域裡最貴的錯誤不是做不到，是**假裝做得到**——用熟悉領域的
-自信去處理陌生領域，然後把推論寫成已確認。`evidence-grades` 在這裡最重要。
+**Do not skip this step.** In a new domain the most expensive mistake is not failing. It is **pretending to know**: carrying confidence over from a familiar domain and writing an inference as confirmed. This is where `evidence-grades` matters most.
 
-## 第 1 步：遷移——別的專案學過什麼
+## Step 1: Transfer what other projects learned
 
 ```bash
-python .claude/tools/lessons.py list --tag <這個領域的關鍵字>
+python .claude/tools/lessons.py list --tag <keyword for this domain>
 ```
 
-再讀本專案 `docs/lessons/INDEX.md`。**找的是類別，不是同一個問題**：
-新領域的坑，常常是舊領域某一類坑的新形狀。
+Then read this project's `docs/lessons/INDEX.md`. **Look for the same kind of problem, not the same problem.** A trap in a new domain is often an old kind of trap in a new shape.
 
-例：一則「判定條件錯的時候，失敗的形狀是集體沉默」的教訓，在 eval、在 plugin 載入、
-在 ML oracle 上都成立過——它對一個全新的領域一樣成立。
+For example, the lesson "when the test condition itself is wrong, the failure looks like everything going silent" has held for evals, plugin loading and an ML oracle. It holds just as well in a brand new domain.
 
-## 第 2 步：借最近的鄰居
+## Step 2: Borrow the nearest neighbour
 
-新領域幾乎不會跟所有已知領域都無關。找**結構最像**的既有 skill，借它的骨架：
+A new domain is almost never unrelated to every known one. Find the existing skill with the **most similar structure** and borrow its skeleton:
 
-| 新任務的形狀 | 借誰的骨架 |
+| Shape of the new task | Borrow from |
 |---|---|
-| 有資料、要預測或分類 | `se-ml-lifecycle` 的 Gate 順序（先驗切分再碰模型） |
-| 要設計一個系統 | `se-system-design` 的先估數字再擺元件 |
-| 要改一段既有的東西 | `se-minimal-implementation` 的階梯 |
-| 東西壞了要修 | `se-debug` 的「先做出會變紅的回饋迴圈」 |
-| 完全沒有鄰居 | 用 `se-clarify` 把「做完長什麼樣」問到可判定 |
+| There is data, and something to predict or classify | The gate order in `se-ml-lifecycle` (check the split before touching a model) |
+| Designing a system | `se-system-design`: estimate first, place components later |
+| Changing something that exists | The ladder in `se-minimal-implementation` |
+| Something is broken | `se-debug`: first build a loop that goes red |
+| No neighbour at all | Use `se-clarify` until "done" can be judged |
 
-**借的是紀律，不是內容。** ML 的 Gate 順序可以用在任何「先驗證評估方法再優化」的領域。
+**Borrow the discipline, not the content.** The ML gate order works in any domain where the evaluation method must be verified before optimizing.
 
-## 第 3 步：先定驗證，再動手
+## Step 3: Define verification before you act
 
-**在新領域裡，這一步比任何其他步都重要。** 開始做之前，寫下：
+**In a new domain this step matters more than any other.** Before starting, write down:
 
-1. **做完長什麼樣**：一個可以判定的條件，不是「感覺可以」
-2. **怎麼驗證**：跑什麼、看什麼、得到什麼算過
-3. **怎麼知道自己錯了**：最可能的失敗形狀是什麼
+1. **What done looks like:** a condition that can be judged, not "feels fine".
+2. **How to verify it:** what to run, what to look at, what counts as passing.
+3. **How you would know you are wrong:** the most likely shape of failure.
 
-寫不出第 2 條，代表你還不懂這個領域到能動手的程度——回第 1、2 步，或問人。
+If you cannot write item 2, you do not understand the domain well enough to start. Go back to steps 1 and 2, or ask someone.
 
-**新領域幾乎都帶著新工具。** 要用的 CLI、套件、API 這台機器有沒有、能不能跑，
-交給 `se-preflight` 查——它是這一步的下游，不是替代品。直接跑 `<tool> --version`
-只回答「有沒有」，不回答「壞了用什麼替代」。
+**A new domain almost always brings new tools.** Use `se-preflight` to check whether this machine has the CLI, package or API and whether it works. That check supports this step; it does not replace it. Running `<tool> --version` only answers "is it there?", not "what do I use if it is broken?".
 
-## 第 4 步：做，然後用證據宣告完成
+## Step 4: Do it, then claim completion with evidence
 
-照 `core-rules` 第 4 條：沒跑過的檢查不寫成通過。
+Follow core rule 4: a check that was not run is not reported as passed.
 
-新領域的特殊處：**你的判定條件本身也可能是錯的**（見 `docs/lessons/0005`）。
-第一次結果不合預期時，先懷疑判定，再懷疑做法。
+One thing is special to a new domain: **your test condition may itself be wrong** (see `docs/lessons/0005`). When the first result is unexpected, suspect the test before the method.
 
-## 第 5 步：把經驗留下來
+## Step 5: Keep the experience
 
-分兩條路，由結果決定：
+The result decides which path to take.
 
-### 做法有效、而且下次還會用 → 寫成**候選 skill**
+### It worked and will be used again: write a **candidate skill**
 
 ```text
-.claude/skill-candidates/<名稱>/
+.claude/skill-candidates/<name>/
 ├── SKILL.md
 └── evals/trigger-cases.md
 ```
 
-- `SKILL.md` 照一般 skill 的格式寫，frontmatter 加 `validated:`，填**這一次在哪裡成功、產出是什麼**
-- `trigger-cases.md` 的第一條，用**使用者這一次的原話**，來源標 `user-prompt`
-- 其餘案例先查 `python .claude/tools/mine.py` 的需求礦脈：同一個需求在過去 session 裡的**不同說法**，
-  用 `mine.py seed <名稱> --from N1 --from N2 --from N3` 逐字寫進去（來源 `session-trace`）。
-  湊不滿 3 種說法就是還沒重複到值得成為能力——等它再出現
+- Write `SKILL.md` in the normal skill format. Add `validated:` to the frontmatter, saying **where it succeeded this time and what it produced**.
+- The first entry in `trigger-cases.md` is **the user's own words from this time**, with source `user-prompt`.
+- For more cases, first look at the demand found by `python .claude/tools/mine.py`: **different phrasings** of the same need in past sessions. Copy them verbatim with `mine.py seed <name> --from N1 --from N2 --from N3` (source `session-trace`). If there are not three phrasings, the need has not repeated enough to become a capability yet. Wait for it to come back.
 
-**候選不會自動載入。** 要升級成正式 skill，得過 `promote_skill.py` 的四道閘——其中一道是
-**至少 3 條獨立來源的觸發案例**。這一次只貢獻 1 條。
+**A candidate never loads automatically.** To become a real skill it must pass the four gates in `promote_skill.py`. One of them is **at least three trigger cases from independent sources**, and this time contributes only one.
 
-**所以一個做法要在真實工作裡重複出現至少三次，才會成為正式能力。**
-這是刻意的：一次成功可能是運氣，三次是模式。
+**So a method becomes a real capability only after it recurs in real work at least three times.** That is deliberate. One success may be luck; three are a pattern.
 
-下次同類任務出現時，先看 `promote_skill.py --list`——如果已經有候選，**用它、補一條案例**，
-而不是再寫一個新的。
+When a similar task appears, first run `promote_skill.py --list`. If a candidate exists, **use it and add a case** instead of writing a new one.
 
-### 做法無效 → 寫成 Lesson（`outcome: dead_end`）
+### It did not work: write a lesson (`outcome: dead_end`)
 
-「試過 A，因為 B 所以不行」跟成功的做法一樣有價值。走 `se-epiphany` 的捕捉模式。
+"We tried A, and it fails because of B" is worth as much as a method that works. Use the capture mode of `se-epiphany`.
 
-### 其中有跨領域都成立的東西 → 上架全域帳本
+### Part of it holds across domains: promote it to the global ledger
 
-如果這次撞到的東西，你**在另一個專案也撞過**：
+If you **have also hit this in another project**:
 
 ```bash
-python .claude/tools/lessons.py promote docs/lessons/<那則>.md \
-  --seen-in "<這個專案>" --seen-in "<另一個專案>" --evidence "兩邊各自發生的具體描述"
+python .claude/tools/lessons.py promote docs/lessons/<that lesson>.md \
+  --seen-in "<this project>" --seen-in "<the other project>" --evidence "what happened in each"
 ```
 
-只在一個專案撞到的，留在專案帳本。**一次不算遷移。**
+If it has happened in only one project, leave it in that project's ledger. **Once is not transfer.**
 
 ---
 
-## 邊界
+## Boundaries
 
-- **不直接寫進 `skills/`。** 一律先進 `skill-candidates/`。直接寫進去就繞過了驗證。
-- **不因為做完了就寫候選。** 只有「下次還會用到、而且做法有效」的才寫。
-- **不假裝熟悉。** 第 0 步的明說是必要的，不是禮貌。
+- **Never write straight into `skills/`.** Everything goes through `skill-candidates/` first. Writing directly bypasses verification.
+- **Finishing is not a reason to write a candidate.** Write one only if the method works and will be needed again.
+- **Do not pretend to be familiar.** The statement in step 0 is required, not politeness.
 
-## 完成條件
+## Done when
 
-- 第 0 步的「沒有現成能力」已明說
-- 第 3 步的驗證條件已寫下且實際跑過
-- 結論的證據等級誠實標示（新領域預設「推論」）
-- 經驗已留下：候選 skill、dead_end lesson、或明說「這次不值得留」與理由
+- "There is no ready capability for this" was stated in step 0.
+- The verification condition from step 3 was written down and actually run.
+- Conclusions carry honest evidence grades (in a new domain the default is "inferred").
+- The experience was kept: a candidate skill, a dead_end lesson, or a stated reason why it is not worth keeping.

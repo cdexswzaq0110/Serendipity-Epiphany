@@ -2,7 +2,7 @@
 id: L0003
 date: 2026-09-02
 outcome: useful
-tags: [eval, 量測, skill, 方法論]
+tags: [eval, measurement, skill, method]
 anchors:
   - docs/eval/
   - docs/eval/run_eval.py
@@ -12,50 +12,50 @@ source: self-observed   # self-observed | user-stated | external
 hits: 0
 ---
 
-# 量尺自己要先被量：eval 跑出來的第一個數字通常在量工具，不是量系統
+# Measure the ruler first: the first number from an eval usually measures the tool, not the system
 
-## 觸發情境
+## When this applies
 
-要建立任何「模型行為」的評測——skill 觸發、路由、prompt A/B。第一次拿到數字的時候。
+You build any evaluation of model behaviour (skill triggering, routing, a prompt A/B) and get your first number.
 
-## 領悟
+## Lesson
 
-**第一版 eval 跑出 1/8，第三版跑出 4/4，中間沒有改過任何一行被測的東西。** 差別全在量尺。
+**The first version of the eval gave 1/8 and the third gave 4/4, and not one line of what was being tested had changed in between.** The whole difference was in the ruler.
 
-三個坑，每一個都會產生「看起來像系統壞掉」的數字：
+Four traps, each of which produces a number that looks as if the system were broken:
 
-1. **案例不自足。** 案例照「真實說過的話」寫（「這東西做得出來嗎」「改完了幫我檢查一下」），但真實對話有前文，評測的每個 session 從零開始。模型回「這東西指的是什麼」而不是載入 skill。16 次有 12 次什麼都沒載入。**代詞在乾淨 session 裡沒有指涉對象。**
-2. **答案外洩。** 案例集就存在被測的 repo 裡。給了 Read/Grep 之後，模型 `grep csv` 直接搜到 `trigger-cases.md`，看見「該載入」欄。【已確認：B1 transcript 有那次 grep】
-3. **工具限制改變行為。** 收回 Read/Grep 擋住外洩，但**動作型案例**（修 bug、加欄位、review）失去執行條件——模型只能回「把檔案給我」，從頭到尾不需要 skill。判成 FAIL 的是工具被拔掉的結果，不是路由。
-4. **環境根本表現不出被測行為。** 想量「兩個 subagent 有沒有並行派發」，但 headless `claude -p` 全程**每一則訊息只發一個工具呼叫**——跨三次執行、99 則 assistant 訊息，最大批次永遠是 1，連 Read／Grep／Bash 都不例外【已確認】。「沒有並行」這個觀測值裡，被測系統的貢獻是零。
+1. **Cases that do not stand alone.** The cases were written as things people really say ("can this be built?", "I'm done, check it for me"). Real conversations have context, but each evaluation session starts from zero. The model answered "what does 'this' refer to?" instead of loading a skill. In 12 of 16 runs nothing was loaded. **A pronoun has nothing to refer to in a clean session.**
+2. **Leaked answers.** The case set lives in the repo being tested. With Read and Grep available, the model ran `grep csv`, found `trigger-cases.md` and saw the "should load" column. [confirmed: that grep is in the B1 transcript]
+3. **Tool restrictions change behaviour.** Taking away Read and Grep stopped the leak, but **action cases** (fix a bug, add a field, review) lost what they needed to run. The model could only answer "give me the file" and never needed a skill. The FAIL measured the missing tools, not the routing.
+4. **The environment cannot show the behaviour at all.** We wanted to know whether two subagents are dispatched in parallel. But headless `claude -p` **sends one tool call per message throughout**: across three runs and 99 assistant messages the largest batch was always 1, including Read, Grep and Bash [confirmed]. The system under test contributed nothing to the observation "no parallelism".
 
-第 2 與第 3 是**同一個取捨的兩端**，在同一個 repo 裡無解。要兩者兼得，evaluation fixture 必須跟被測配置分家。
+The second and third are **two ends of the same trade-off** and cannot both be solved inside one repo. To have both, the evaluation fixture must be separate from the setup being tested.
 
-第 4 點後來拿到了對照組：**同一件事在互動 session 裡一次就成功**——同一則訊息送出兩個 `Task`，兩個 thread 同時啟動【已確認：2026-09-02】。所以那不是「做不到」，是「在那個環境量不到」。兩者的差別，決定了該改配置還是該改儀器。
+For the fourth we later got a control: **the same thing worked at once in an interactive session**, with two `Task` calls in one message and both threads starting together [confirmed: 2026-09-02]. So it was not "it cannot do it" but "it cannot be measured in that environment". The difference decides whether to change the setup or the instrument.
 
-第 4 點的代價已經實際發生過：依據那個觀測值，一份「執行模型缺陷」的報告被寫出來，三個檔案被改，全部建立在一個量不到的量測上。**錯誤的量測不是產生沒有結論，是產生錯的結論，而且看起來有憑有據。**
+The fourth trap had already cost something. Based on that observation, a report of a "defect in the execution model" was written and three files were changed, all resting on a measurement that could not measure it. **A wrong measurement does not give you no conclusion. It gives you a wrong one that looks well supported.**
 
-## 為什麼會撞到
+## Why it happened
 
-因為「先建量尺，再動被量的東西」這條原則，只寫了順序，沒寫**量尺本身也要有驗收條件**。
+The principle "build the ruler before changing what it measures" states only the order. It does not say that **the ruler needs acceptance criteria too**.
 
-第一版量尺是照著「怎麼判 PASS/FAIL」設計的，完全沒問「這個設計會不會自己製造 FAIL」。結果第一個數字 1/8 看起來像是路由嚴重失效——如果當場相信它，接下來就會去「修」一個沒有壞的東西。
+The first ruler was designed around how to judge PASS and FAIL. Nobody asked whether the design would produce FAILs by itself. The first number, 1/8, looked like a serious routing failure, and if we had believed it we would have gone on to "repair" something that was not broken.
 
-## 下次怎麼做
+## Next time
 
-拿到第一批數字時，**先看失敗的形狀，不要先看比例**。
+When the first numbers arrive, **look at the shape of the failures before the ratio**.
 
-- 大量案例落在**同一種失敗**（例如全部「沒載入任何東西」）→ 幾乎一定是量尺，不是系統。真實的路由錯誤是**載入了錯的那個**，不是集體沉默。
-- 每個案例必須自足：讀完那一句就知道在講什麼，不依賴任何前文。
-- 評測資料要放在被測系統**讀不到**的地方，或者關掉搜尋工具。
-- 動作型案例與判斷型案例要分開設計——前者需要真實的執行標的，後者不需要。
-- 只在測「決策」時才可以拔工具。測「行為」不能拔。
-- **儀器自檢要跟量測同時做。** 量 X 之前先問「這個環境有沒有能力表現出 X」，做法是在同一份 transcript 裡量一個更基本的量——這裡是「單則訊息最大工具批次」。它若為 1，並行在這裡就是不可測。
-- **測試的檔位不能只有 PASS／FAIL。** 只有兩個檔位的測試，會把「測不到」誤報成「壞掉」。第三個檔位是 INCONCLUSIVE，而且它要由儀器自檢的數字決定，不是由人事後解釋。
+- Many cases fail in **the same way** (nothing loaded at all, for example): almost certainly the ruler, not the system. A real routing error is **loading the wrong one**, not collective silence.
+- Every case must stand alone: the sentence says what it is about, without earlier context.
+- Keep evaluation data where the system under test **cannot read it**, or turn off its search tools.
+- Design action cases and judgement cases separately. The first need something real to act on; the second do not.
+- Take tools away only when testing a decision. When testing behaviour, do not.
+- **Check the instrument at the same time as measuring.** Before measuring X, ask whether this environment can show X at all, by measuring something more basic in the same transcript. Here that is the largest tool batch in one message. If it is 1, parallelism cannot be measured here.
+- **A test needs more than PASS and FAIL.** With only two outcomes, "cannot be measured" is reported as "broken". The third is INCONCLUSIVE, and it must be decided by the instrument check, not explained by a person afterwards.
 
-## 失效條件
+## Invalid when
 
-- 改用真正隔離的 fixture（把配置複製到不含案例集的暫存專案）之後，第 2、3 點的取捨消失，本則的一半該改寫。
-- 若 Claude Code 提供官方的 skill 觸發評測機制，本則的手動設計細節被取代。
-- 案例集若改成「刻意模糊」的輸入來測邊界，第一條（案例必須自足）需要重新表述——那時模糊是刻意的，不是缺陷。
-- headless CLI 若之後支援單則訊息批次多個工具呼叫，第 4 點與 `run_eval.py --dispatch` 的 INCONCLUSIVE 分支要重驗——那時同樣的觀測值才有資格被解讀成缺陷。
+- With a truly isolated fixture (the setup copied into a temporary project without the case set), the trade-off in points 2 and 3 disappears and half of this should be rewritten.
+- If Claude Code offers an official way to evaluate skill triggering, the hand-made details here are replaced.
+- If the case set is changed to deliberately vague input to test boundaries, the first point (cases must stand alone) needs rewording, because the vagueness is then intended.
+- If the headless CLI later supports several tool calls in one message, recheck point 4 and the INCONCLUSIVE branch of `run_eval.py --dispatch`. Only then could the same observation count as a defect.

@@ -2,49 +2,46 @@
 id: L0016
 date: 2026-11-18
 outcome: useful
-tags: [git, 分支, 基準, 整合]
+tags: [git, branch, baseline, integration]
 anchors:
   - .claude/rules/git-workflow.md
   - docs/design/2026-11-18-v2.1-integration/01-plan.md
 supersedes:
 source: self-observed
 hits: 0
-generalizes_to: 任何「在別人也會推送的 repo 上開一段長工作」——本機 clone 的預設分支只代表上次 pull 的時間點，不代表現在
+generalizes_to: Starting a long piece of work in any repo that others also push to, because the default branch of a local clone shows only the time of the last pull, not the present
 validated:
 ---
 
-# 開分支要從遠端的預設分支開，不是從本機那份
+# Branch from the remote's default branch, not from the local copy
 
-## 觸發情境
+## When this applies
 
-要在一個 repo 上做一段大改動，本機已經有 clone，`git status` 乾淨、`main` 看起來正常，就直接從它開分支。
+You are about to make a large change in a repo. There is already a local clone, `git status` is clean and `main` looks normal, so you branch straight from it.
 
-## 領悟
+## Lesson
 
-2.0.0（`feat/skills-bundle`）是從本機 clone 的 `main` 開的，那時本機停在 PR #5（`9db0475`）；
-GitHub 上的 `main` 已經合到 PR #15，中間有 26 個 commit：記憶層准入、斷點續跑、丟棄保護、
-端到端基準，以及一條用基準證明有害、已經拿掉的規則【已確認：`git log 9db0475..origin/main`】。
+2.0.0 (`feat/skills-bundle`) was branched from `main` in a local clone that had stopped at PR #5 (`9db0475`). On GitHub, `main` had been merged up to PR #15, 26 commits later: memory admission, resuming from checkpoints, discard protection, the end-to-end benchmark, and the removal of a rule the benchmark had shown to be harmful [confirmed: `git log 9db0475..origin/main`].
 
-**2.0.0 的設計討論、GPT 的提案與紅隊全部建立在這個舊基準上**，所以：
+**The design discussion, GPT's proposal and the red team for 2.0.0 all rested on that old baseline**, so:
 
-- 有兩個 skill 在 main 已經改過，2.0.0 卻在舊版本上重寫；
-- 2.0.0 的常駐面把那條有害規則加了回去；
-- 推送時 PR 開不成可合併的狀態，最後要再做一輪整合（2.1.0）。
+- two skills had already changed on main, and 2.0.0 rewrote them from the old version;
+- the always-on content of 2.0.0 brought the harmful rule back;
+- the PR could not be merged when it was pushed, and another round of integration was needed (2.1.0).
 
-`git status` 乾淨不能證明什麼：它只比較工作樹與本機的 HEAD，不會告訴你遠端已經往前走了多少。
+A clean `git status` proves nothing about this. It compares only the working tree with the local HEAD, and does not say how far the remote has moved.
 
-## 為什麼會撞到
+## Why it happened
 
-開工檢查只看本機狀態（分支、工作樹），沒有一步去問「這個基準是不是最新的」。
-本機 clone 平常不常用，落後幾週也不會有任何警訊。
+The check at the start looked only at local state (branch and working tree). No step asked whether the baseline was current. A clone that is rarely used can fall weeks behind without any warning.
 
-## 下次怎麼做
+## Next time
 
-1. 開一段長工作的第一步：`git fetch origin`，然後 `git switch -c <branch> origin/<預設分支>`，**不要從本機的預設分支開**。
-2. 設計或研究某個 repo 之前，先比對 `git rev-parse origin/<預設分支>` 與本機的版本；落後就先 pull 再讀。
-3. 推送前再 fetch 一次，看 `git log HEAD..origin/<預設分支>`；有新 commit 就先整合再開 PR。
+1. The first step of a long piece of work: `git fetch origin`, then `git switch -c <branch> origin/<default branch>`. **Do not branch from the local default branch.**
+2. Before designing for or researching a repo, compare `git rev-parse origin/<default branch>` with the local version. If it is behind, pull before reading.
+3. Fetch again before pushing and look at `git log HEAD..origin/<default branch>`. If there are new commits, integrate them before opening the PR.
 
-## 失效條件
+## Invalid when
 
-- 只有自己會推送、而且只在這台機器上工作的 repo，本機就是最新的，這一條可以省略。
-- 若預設分支不叫 `main`（例如 Serendipity-Epiphany-Codex 的預設分支是 `feature/agent-execution`），要用 `git remote show origin` 查出實際的預設分支。
+- Only you push to the repo, and only from this machine. Then the local copy is current and this can be skipped.
+- The default branch is not called `main` (for Serendipity-Epiphany-Codex it was `feature/agent-execution`). Find the real one with `git remote show origin`.

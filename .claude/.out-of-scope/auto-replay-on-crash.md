@@ -1,32 +1,24 @@
-# 中斷後自動重播／自動重啟
+# Automatic Replay / Restart After an Interruption
 
-- **提案日期**：2026-09-23
-- **拒絕日期**：2026-09-23
-- **狀態**：條件性拒絕
+- **Proposed**: 2026-09-23
+- **Rejected**: 2026-09-23
+- **Status**: conditionally rejected
 
-## 概念
+## Concept
 
-agent 中斷後，由系統自動把它叫回來、從斷點重播沒做完的步驟，不經過人。
-Temporal 的 durable execution、LangGraph 的 checkpointer 重播是這個形狀。
+After an agent is interrupted, the system wakes it up by itself and replays the unfinished steps from the checkpoint, without a person. Durable execution in Temporal and replay from a LangGraph checkpointer have this shape.
 
-## 為什麼不做
+## Why not
 
-1. **重播的前提不成立。** Temporal／LangGraph 能重播，是因為工作流程程式碼是確定性的，
-   有副作用的部分被隔離成可重試的 activity。agent 的每一步是一次模型決策，同樣的輸入不保證同樣的動作；
-   重播有副作用的工具呼叫，就是重複 push、重複開 PR、重複發訊息。
-2. **自動重啟就是無人監督的長時間自主執行**——已在 `general-capability-rejected.md` 第一條否決，
-   理由相同：與「人的決策是全域鎖」衝突。
-3. **自動還原工作樹會毀掉別人的工作。** 斷點之後被改過的檔案可能是使用者的；
-   把工作樹倒回斷點違反 `core-rules` 第 3 條。斷點的物件留在 git 物件庫裡，需要時手動取回
-   （`git checkout <tree> -- <path>`），不自動。
+1. **The precondition for replay does not hold.** Temporal and LangGraph can replay because workflow code is deterministic and the parts with side effects are isolated as retryable activities. Every step of an agent is a model decision, and the same input does not guarantee the same action. Replaying tool calls with side effects means pushing twice, opening a second PR or sending a message again.
+2. **Automatic restart is long autonomous execution without supervision,** already rejected as the first item in `general-capability-rejected.md`, for the same reason: it conflicts with "a person's decision is a global lock".
+3. **Restoring the working tree automatically would destroy someone's work.** Files changed after the checkpoint may be the user's. Rolling the tree back violates rule 3 in `core-rules`. The checkpoint's objects stay in the git object store and can be recovered by hand when needed (`git checkout <tree> -- <path>`), never automatically.
 
-## 採用的替代
+## What we use instead
 
-`tools/checkpoint.py` ＋ `hooks/checkpoint.sh` ＋ `skills/se-resume`：斷點自動寫，
-續跑由模型做，但先拿到現實——哪些變更是自己的、哪些驗證失效、哪些副作用已經發生。
+`tools/checkpoint.py` + `hooks/checkpoint.py` + `skills/extended/se-resume`. Checkpoints are written automatically. The model does the resuming, but it gets the facts first: which changes are its own, which verification is no longer valid, and which side effects already happened.
 
-## 什麼情況下該重新考慮
+## When to reconsider
 
-- 某一類長任務的每一步都能寫成**確定性、可重入**的指令（例如資料批次處理），而且人已經拍板過全部決策——
-  那一類可以做成腳本自己的續跑（見 `se-resume`「長時間腳本自己的斷點」），不需要 agent 參與。
-- 自動重啟：同 `general-capability-rejected.md` 第一條的重新考慮條件。
+- Every step of some kind of long task can be written as a **deterministic, re-entrant** command (batch data processing, for example) and a person has already made all the decisions. That kind can become a script that resumes by itself (see "Checkpoints inside long-running scripts" in `se-resume`), with no agent involved.
+- Automatic restart: the same condition as the first item in `general-capability-rejected.md`.

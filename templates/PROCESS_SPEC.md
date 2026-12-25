@@ -1,66 +1,66 @@
-# P<NN> — <Process 標題>
+# P<NN> - <Process title>
 
-一個 **Process** = 可獨立派發、獨立驗證的執行單元。分解判準見 [`.claude/EXECUTION_MODEL.md`](../.claude/EXECUTION_MODEL.md)。
+A **Process** is a unit that can be dispatched and verified on its own. For the criteria see [`.claude/EXECUTION_MODEL.md`](../.claude/EXECUTION_MODEL.md).
 
 ---
 
-- **來源**：`<計畫或規格路徑>` 的 <段落>
-- **Depends on**：無 ／ `P<NN>`（**只有真的需要它的產物或決策時才填**）
-- **Write lock**：無 ／ `<實際會寫入的檔案、模組、Schema、共用資源>`
-- **建議派發單位**：Process ／ Thread ／ Coroutine（<一句理由>）
+- **Source**: <section> of `<path to the plan or spec>`
+- **Depends on**: none / `P<NN>` (**only if it really needs that Process's output or decision**)
+- **Write lock**: none / `<files, modules, schemas or shared resources it will actually write>`
+- **Suggested unit**: Process / Thread / Coroutine (<one-sentence reason>)
 
-> `Depends on` 與 `Write lock` 是兩件事。
-> 依賴 = 順序固定；鎖 = 不能同時跑但順序自由。
-> **把寫入衝突標成依賴會憑空製造一條假的關鍵路徑。**
+> `Depends on` and `Write lock` are different things.
+> A dependency fixes the order. A lock means they cannot run at the same time, in any order.
+> **Marking a write conflict as a dependency invents a false critical path.**
 
-## 交付成果
+## Deliverable
 
-從**使用者或系統行為**描述這個 Process 完成後實際成立的結果。
+Describe what will actually be true when this Process is finished, **as user or system behaviour**.
 
-不是「實作 X 模組」，是「使用者做了 A 之後會看到 B」。
+Not "implement module X" but "after the user does A, they see B".
 
-## 驗收條件
+## Acceptance criteria
 
-- <可觀察、可操作、可重現的判定方式>
-- <同上>
+- <Something that can be observed, operated and reproduced>
+- <Same>
 
-> 「完成實作」不是驗收條件——那只是在宣稱做完。
-> 「測試通過」可以當**證據**，但不能取代功能本身應達成的結果。
-> 有介面的，驗收條件要包含實際操作流程。
+> "Implementation complete" is not an acceptance criterion. It only claims that the work is done.
+> "Tests pass" can be **evidence**, but it cannot replace the result the feature should achieve.
+> If there is an interface, the criteria include actually using it.
 
-## 測試接縫
+## Test seam
 
-<測試放在哪個已確認的接縫上。沒確認過的接縫不是有效的測試位置。>
+<At which confirmed seam the tests go. An unconfirmed seam is not a valid place for a test.>
 
-## 必跑指令
+## Commands that must be run
 
 ```bash
-<實際要跑的驗證指令>
+<the actual verification commands>
 ```
 
-## 內部 Thread（可省略）
+## Internal Threads (optional)
 
-這個 Process 內部可以平行的唯讀子工作。**寫入範圍相交的不要列在這裡。**
+Read-only subtasks that can run in parallel inside this Process. **Do not list any whose writes overlap.**
 
-| Thread | 做什麼 | 只讀什麼 |
+| Thread | What it does | What it reads |
 |---|---|---|
 
 ---
 
-## 執行紀錄（由 Scheduler 填寫）
+## Execution record (filled in by the Scheduler)
 
-| 欄位 | 值 |
+| Field | Value |
 |---|---|
-| 派發單位 | Process ／ Thread ／ Coroutine |
-| 角色 | Worker ／ Supervisor |
-| 實際 Agent／CLI | |
-| 實際模型 | |
-| 實際推理強度 | |
-| 持有的鎖 | |
-| 難度判定與理由 | |
-| 基準 SHA | |
+| Unit | Process / Thread / Coroutine |
+| Role | Worker / Supervisor |
+| Actual agent / CLI | |
+| Actual model | |
+| Actual reasoning effort | |
+| Locks held | |
+| Difficulty and why | |
+| Base SHA | |
 | Review revision | |
-| 狀態 | PENDING／DISPATCHED／PASS／FIX／ESCALATED／BLOCKED |
-| 重試次數 | |
+| Status | PENDING / DISPATCHED / PASS / FIX / ESCALATED / BLOCKED |
+| Retries | |
 
-> 取不到實際模型或推理強度就如實填 `unknown`。**不得把預期值當成執行證據。**
+> If the actual model or reasoning effort cannot be found, write `unknown`. **An expected value is not evidence of execution.**

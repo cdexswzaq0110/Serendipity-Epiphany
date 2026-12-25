@@ -1,7 +1,8 @@
-"""PreToolUse gate：不准丟掉「開工前就存在」的未提交變更（main 的 guard-discard.sh，docs/lessons/0014）。
+"""PreToolUse gate: do not discard uncommitted changes that existed before work started (docs/lessons/0014).
 
-判斷在 tools/checkpoint.py discard-check；這支只做快速預篩，一般的 Bash 呼叫不必再起一個 python。
-使用者明確同意後，在指令前加 SE_ALLOW_DISCARD=1 放行。
+The decision is made by tools/checkpoint.py discard-check. This file is only a quick prefilter, so that ordinary
+Bash calls do not start another Python process.
+Once the user has explicitly agreed, put SE_ALLOW_DISCARD=1 in front of the command to let it through.
 """
 import json, os, re, subprocess, sys
 from pathlib import Path
@@ -15,7 +16,7 @@ def needs_check(cmd: str) -> bool:
         return True
     try:
         from hooklib import is_git_cmd
-    except Exception:  # 判定規則缺席：不預篩，交給 checkpoint.py 判斷
+    except Exception:  # the shared rules are missing: skip the prefilter and let checkpoint.py decide
         return True
     return is_git_cmd(cmd, r"restore|checkout|clean|reset")
 
@@ -27,7 +28,7 @@ def main() -> int:
         tool_input = value.get("tool_input") if isinstance(value, dict) else None
         cmd = str(tool_input.get("command", "")) if isinstance(tool_input, dict) else ""
     except Exception:
-        return 0  # 不是 Bash 指令的 payload，這道閘不管
+        return 0  # not a Bash payload; this gate does not apply
     if not cmd or not needs_check(cmd) or not CHECKPOINT.is_file():
         return 0
     project = os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()

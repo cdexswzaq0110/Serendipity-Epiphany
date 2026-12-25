@@ -1,169 +1,171 @@
-# Serendipity 2.1.0：把 2.0.0（feat/skills-bundle）與 main 的 PR #6–#15 整合
+# Serendipity 2.1.0: Integrating 2.0.0 (feat/skills-bundle) with PRs #6–#15 on main
 
-## 背景
+> The first plan. Decisions changed after the red team are in [03-final-plan](03-final-plan.md).
 
-- `feat/skills-bundle`（2.0.0，3 個 commit：`2a39a33`、`91f76d6`、`49163ca`）是從 `9db0475`（PR #5）開的，因為本機 clone 落後。
-- `origin/main`（`d13bacf`）在那之後多了 26 個 commit（PR #6–#15，2026-09-05～09-24），大多有端到端基準或消融證據：
-  - 記憶層准入（`check-memory`）
-  - 通用能力：`capabilities.py`、`se-acquire`、`skill-candidates/`、`promote_skill.py`、`mine.py`
-  - commit 閘自己判定指令（`_command.sh`，lesson 0009）
-  - 斷點續跑：`checkpoint.py`、`checkpoint.sh`、`se-resume`
-  - 學習訊號：`guard-done`、`recall-lessons`
-  - 端到端基準（`docs/eval/bench`）
-  - context 瘦身：維護契約改到 `rules/harness-maintenance.md`，用 `paths:` 按路徑載入
-  - 丟棄保護（`guard-discard`，lesson 0014）
-  - 拿掉有害規則（`473d4cc`：在 main 上自己開分支，不停下來問）
-- 試合併：17 個衝突檔。另外 main 對舊 skill 的修改，被 rename detection 套到 `.claude/skills/extended/<name>`；但 2.0.0 的 canonical 來源是 `skills/extended/<name>`，那裡沒收到。
-- 審查材料：兩個樹的完整副本 `up/`（`origin/main`）與 `base/`（`9db0475`），以及 `feat/skills-bundle` 的工作樹。
+## Background
 
-## 原則
+- `feat/skills-bundle` (2.0.0, 3 commits: `2a39a33`, `91f76d6`, `49163ca`) was branched from `9db0475` (PR #5), because the local clone was behind.
+- `origin/main` (`d13bacf`) has 26 more commits after that (PRs #6–#15, 2026-09-05 to 09-24), most with evidence from the end-to-end benchmark or ablation:
+  - memory admission (`check-memory`)
+  - general capability: `capabilities.py`, `se-acquire`, `skill-candidates/`, `promote_skill.py`, `mine.py`
+  - commit gates that decide on the command themselves (`_command.sh`, lesson 0009)
+  - checkpoint and resume: `checkpoint.py`, `checkpoint.sh`, `se-resume`
+  - the learning signal: `guard-done`, `recall-lessons`
+  - the end-to-end benchmark (`docs/eval/bench`)
+  - slimmer context: the maintenance contract moved to `rules/harness-maintenance.md`, loaded by path through `paths:`
+  - discard protection (`guard-discard`, lesson 0014)
+  - a harmful rule removed (`473d4cc`: on main, create a branch yourself instead of stopping to ask)
+- A trial merge gave 17 conflicting files. In addition, rename detection applied main's changes to old skills to `.claude/skills/extended/<name>`, while the canonical source in 2.0.0 is `skills/extended/<name>`, which did not receive them.
+- Review material: complete copies of both trees, `up/` (`origin/main`) and `base/` (`9db0475`), and the working tree of `feat/skills-bundle`.
 
-1. **main 有證據的行為一律保留**：每一道 hook、每一個模式與環境變數、每一則 lesson、每個工具、每一行有消融證據的常駐規則。2.0.0 只帶入「結構」：canonical `skills/`、同步工具、Python hooks、9 個核心 skill。
-2. **常駐面以 main 為準**（維護契約 #6：新增常駐內容要有失敗證據）。2.0.0 新增、但沒有證據的常駐句子退回 skill；2.0.0 改回的有害規則（main、有未提交變更、沒指定分支時「先停下確認」）撤銷。
-3. **用 merge，不 rebase**：分支已推送，PR #16 已開。合併 commit 必須是可運作的狀態，之後的 commit 逐步轉換。
-4. 2.0.0 的核心 skill 取代了 v1 的哪些 skill，main 在這段期間對那些 v1 skill 的改進都要移植進核心版本，不能隨 v1 一起被藏起來。
+## Principles
 
-## 發現的 2.0.0 缺陷（這次一起修）
+1. **All behaviour of main that has evidence is kept:** every hook, every mode and environment variable, every lesson, every tool, every always-on line with ablation evidence. 2.0.0 contributes only structure: canonical `skills/`, the sync tool, Python hooks, 9 core skills.
+2. **Main is the reference for always-on content** (maintenance contract #6: new always-on content needs failure evidence). Always-on sentences that 2.0.0 added without evidence go back to skills. The harmful rule that 2.0.0 restored ("stop and confirm" when on main, with uncommitted changes or without a named branch) is withdrawn.
+3. **Merge, do not rebase.** The branch has been pushed and PR #16 is open. The merge commit must be a working state, and later commits convert step by step.
+4. Where a 2.0.0 core skill replaced a v1 skill, every improvement main made to that v1 skill in the meantime must be ported to the core version, and not disappear together with v1.
 
-- **D1：延伸 skill 在 Claude Code 裡可能看不到。**
-  - 2.0.0 把它們裝在 `.claude/skills/extended/<name>/SKILL.md`。
-  - 官方文件只寫了 `.claude/skills/<skill-name>/SKILL.md` 一層，沒有說會遞迴。【候選：文件推論，未實測】
-  - 受影響的是 `se-epiphany`、`se-branch-lifecycle`、`se-scheduling` 等；main 的 hooks 會點名叫用 `se-epiphany`、`se-acquire`、`se-resume`。
-- **D2：常駐面改回了有害規則。** 根目錄 `CLAUDE.md` 第 1 條要求「在 main、有未提交變更或沒指定分支時先停下確認」，正好是 `473d4cc` 用基準證明有害、已經拿掉的規則。
-- **D3：Python hook 的指令判定比 main 弱。**
-  - `\bgit\s+commit\b` 會被 `echo git commit`、heredoc 內文誤判；認不得 `git -C dir commit`。
-  - 破壞性判定要求 git 前面是行首或 `;&|`，所以漏掉 `( git …`、換行、`do git …`、`git -C x reset --hard`。
-  - main 的 `_command.sh` 與 selftest 已經處理過這些情況（lesson 0009）。
-- **D4：`guard_branch` 在 2.0.0 是 block；main 是 warn（`SE_GUARD_BRANCH_MODE`）。** main 刻意先跑 warn 累積證據。
-- **D5：2.0.0 的 router gate 只掃 INDEX。** 沒有檢查常駐檔裡的 `/se-xxx` 斷鏈，也沒有「這次沒動到路由檔就跳過」的省時判斷（main 量過，Windows 上每次省 1 秒以上）。
+## Defects found in 2.0.0 (fixed at the same time)
 
-## 決策
+- **D1: extended skills may be invisible in Claude Code.**
+  - 2.0.0 installs them at `.claude/skills/extended/<name>/SKILL.md`.
+  - The official documentation describes only one level, `.claude/skills/<skill-name>/SKILL.md`, and does not say that it searches recursively. [candidate: inferred from the documentation, not tested]
+  - Affected: `se-epiphany`, `se-branch-lifecycle`, `se-scheduling` and others. Main's hooks name `se-epiphany`, `se-acquire` and `se-resume`.
+- **D2: the always-on content brought back a harmful rule.** Item 1 of the root `CLAUDE.md` says "stop and confirm first when on main, with uncommitted changes or without a named branch", exactly the rule that `473d4cc` had shown to be harmful with the benchmark and removed.
+- **D3: the Python hooks recognize commands less well than main.**
+  - `\bgit\s+commit\b` misfires on `echo git commit` and heredoc bodies, and does not recognize `git -C dir commit`.
+  - The destructive check requires the beginning of a line or `;&|` before git, so it misses `( git …`, newlines, `do git …` and `git -C x reset --hard`.
+  - Main's `_command.sh` and selftest already handle these (lesson 0009).
+- **D4: `guard_branch` is block in 2.0.0 and warn on main (`SE_GUARD_BRANCH_MODE`).** Main runs warn first on purpose, to collect evidence.
+- **D5: the 2.0.0 router gate scans only INDEX.** It does not check broken `/se-xxx` links in always-on files, and lacks the time saver "skip when no routing file was touched" (measured on main: over 1 second saved each time on Windows).
 
-### A. Skill 結構
+## Decisions
 
-- **A1：canonical 來源維持 `skills/`。**
-  - `skills/<core>` 是 9 個核心 skill。
-  - `skills/extended/<name>` 是其他所有 skill，包含 main 新增的 `se-acquire`、`se-resume`。
-  - main 對 v1 skill 的修改，從合併後的 `.claude/skills/extended/<name>` 搬回 `skills/extended/<name>`：
-    - `se-epiphany`（加上 `references/promotion-gates.md`、`purge.md`）
-    - `se-scheduling`（加上 `references/verification-surfaces.md`）
-    - `se-branch-lifecycle`、`se-minimal-change`、`se-debug`
-  - 搬之前先比對：2.0.0 對這些檔只改過路徑（R095–R099）。
-- **A2：「被取代」的 v1 skill 不再安裝到 Claude Code。**
-  - 名單：`se-feasibility`（v1）、`se-debug`（v1）、`se-minimal-change`、`se-two-axis-review`。
-  - 它們留在 `skills/extended/`，在 INDEX 標示被誰取代。
-  - 其餘延伸 skill 照常安裝，因為它們有核心 skill 沒涵蓋的用途：`se-design`、`se-discovery`、`se-clarify`、`se-sdlc`、`se-system-design`（特例領域）等。
-- **A3：`sync_skills.py install` 增加 `--layout flat`。**
-  - 規則和 SE-Codex 相同：核心優先，延伸只加不同名、而且沒被標為被取代的 skill。
-  - 給 Claude Code 用的 `.claude/skills/` 改用 flat：每個 skill 都在第一層。
-  - 預設的 `bundle` 版面不變（Agora 的 `harness/se/` 讀巢狀版面）。
-  - 被取代的標記放在 `skills/extended/<name>/SKILL.md` 的 frontmatter（`superseded-by: se-xxx`）。
-    - 待確認：Claude Code 遇到未知的 frontmatter 鍵會不會出錯。若有疑慮，改放在 bundle manifest 或 INDEX 的機器可讀區塊。
-- **A4：把 main 的改進移植進核心 skill。**
-  - `se-debug`（核心）：加入「補訊號：只讀不改的一段」，含三行產出格式、與 `thread-scout` 的分工。
-  - `se-minimal-implementation`：加入「第 0 階：這件事需要模型嗎」。核心版已經有階梯。
-  - `se-work-order`：加入「不熟這個 codebase 就先派唯讀 scout 回報慣例，再寫驗收條件」，以及「意圖不清時不在這裡解決」的界線。
-  - 核心 skill 裡任何「先停下來問分支」的句子，改成 main 的版本。
-- **A5：INDEX 合併。**
-  - 以 main 的「情境路由」表為骨架（含「別選錯」欄），並把指向被取代 skill 的列改成核心名稱。
-  - 新增「核心 9 個（Agora／Codex 共用、Agora 確定性注入）」區塊，與「被取代的 v1（不安裝；需要完整舊流程時看 `skills/extended/<name>`）」區塊。
-  - 新增「別選錯」的區辨：
-    - `se-problem-definition` vs `se-design`／`se-discovery`／`se-clarify`
+### A. Skill structure
+
+- **A1: the canonical source stays `skills/`.**
+  - `skills/<core>` holds the 9 core skills.
+  - `skills/extended/<name>` holds all other skills, including `se-acquire` and `se-resume` from main.
+  - Main's changes to v1 skills move from the merged `.claude/skills/extended/<name>` back to `skills/extended/<name>`:
+    - `se-epiphany` (plus `references/promotion-gates.md`, `purge.md`)
+    - `se-scheduling` (plus `references/verification-surfaces.md`)
+    - `se-branch-lifecycle`, `se-minimal-change`, `se-debug`
+  - Compare before moving: 2.0.0 changed only paths in these files (R095–R099).
+- **A2: superseded v1 skills are no longer installed into Claude Code.**
+  - The list: `se-feasibility` (v1), `se-debug` (v1), `se-minimal-change`, `se-two-axis-review`.
+  - They stay in `skills/extended/`, and INDEX says what replaced them.
+  - The other extended skills are installed as before because they cover uses the core does not: `se-design`, `se-discovery`, `se-clarify`, `se-sdlc`, `se-system-design` (specialist field) and so on.
+- **A3: `sync_skills.py install` gets `--layout flat`.**
+  - Same rule as SE-Codex: the core first, and only extended skills with another name that are not marked superseded.
+  - `.claude/skills/` for Claude Code becomes flat, with every skill at the first level.
+  - The default `bundle` layout is unchanged (`harness/se/` in Agora reads the nested layout).
+  - The superseded marker goes into the frontmatter of `skills/extended/<name>/SKILL.md` (`superseded-by: se-xxx`).
+    - To confirm: does Claude Code fail on unknown frontmatter keys? If in doubt, use the bundle manifest or a machine-readable block in INDEX.
+- **A4: port main's improvements into the core skills.**
+  - `se-debug` (core): add "external signals: a read-only stretch", with the three-line output format and how it divides work with `thread-scout`.
+  - `se-minimal-implementation`: add "step 0: does this need a model at all?". The core version already has the ladder.
+  - `se-work-order`: add "in an unfamiliar codebase, send a read-only scout to report conventions before writing acceptance criteria", and the boundary "unclear intent is not solved here".
+  - Any "stop and ask about the branch first" in a core skill becomes main's version.
+- **A5: merge INDEX.**
+  - Main's routing table by situation is the skeleton (with the "do not pick the wrong one" column). Rows pointing to superseded skills use the core name.
+  - New sections: "9 core skills (shared by Agora and Codex, injected deterministically by Agora)" and "superseded v1 (not installed; see `skills/extended/<name>` for the full old workflow)".
+  - New distinctions in "do not pick the wrong one":
+    - `se-problem-definition` vs `se-design` / `se-discovery` / `se-clarify`
     - `se-technical-design` vs `se-system-design`
     - `se-product-contract` vs `se-sdlc`
-- **A6：版本號 `bundle_version` 改為 2.1.0**，CHANGELOG 補遷移說明。
+- **A6: `bundle_version` becomes 2.1.0**, with migration notes in CHANGELOG.
 
-### B. Hooks（全部改為 Python；行為與 main 等價）
+### B. Hooks (all in Python, behaviour equivalent to main)
 
-- **B1：移植 `_command.sh` 的判定到 `hooklib`。**
-  - 用法：`is_git_cmd(command, subcommand_regex)`。
-  - 規則：
-    - 指令位置：開頭、`&&`、`;`、`|`、換行、`(`、`do`／`then`／`else` 之後；
-    - git 的全域選項：`-C <dir>`、`-c k=v`、`--no-pager`；
-    - heredoc 內文去除；`<<<` 不算 heredoc；沒結束的 heredoc 後面全部視為內文。
-  - Python 拿到的是 JSON 解開後的真實換行，所以不需要處理字面的 `\n`。
-- **B2：每一道 hook 一對一移植，模式、環境變數、訊息語意都不變。**
+- **B1: port the decision logic of `_command.sh` to `hooklib`.**
+  - Usage: `is_git_cmd(command, subcommand_regex)`.
+  - Rules:
+    - command positions: the beginning, after `&&`, `;`, `|`, newline, `(`, and after `do` / `then` / `else`;
+    - global git options: `-C <dir>`, `-c k=v`, `--no-pager`;
+    - heredoc bodies are removed; `<<<` is not a heredoc; after an unterminated heredoc everything counts as its body.
+  - Python receives real newlines from decoded JSON, so a literal `\n` needs no handling.
+- **B2: port every hook one to one, without changing modes, environment variables or the meaning of messages.**
 
-| main | Python | 模式（環境變數） |
+| main | Python | Mode (environment variable) |
 |---|---|---|
-| guard-branch | branch gate | warn（`SE_GUARD_BRANCH_MODE`，block 改為選用）；Bash 只在真的 git commit 時判定 |
-| guard-critical | critical gate | block（`SE_GUARD_CRITICAL_MODE`）；判定不了就擋；backup tag 必須指向 HEAD；給建議的 tag 名稱 |
-| check-router | router gate | block（`SE_CHECK_ROUTER_MODE`）；三向檢查改在 canonical `skills/`（核心＋延伸）上做；常駐檔的 `/se-xxx` 斷鏈；沒動到路由檔就跳過；另外檢查 `.claude/skills` 與 manifest 一致（等同 `sync_skills.py check`） |
-| check-memory | memory gate | block（`SE_CHECK_MEMORY_MODE`）；source、promoted、validated、INDEX 雙向；沒動到 `docs/lessons/` 就跳過 |
-| guard-discard | discard gate | 先用 Python 預篩，命中才呼叫 `checkpoint.py discard-check`（可 import 或子程序）；`SE_ALLOW_DISCARD=1` 放行 |
-| guard-done | Stop | 只擋一次（`stop_hook_active`）；跑 router 與 memory；學習訊號只認 `checkpoint.py learned` 的 exit 3；`SE_EVAL` 與 `SE_LEARN_NUDGE=off` 時不問 |
-| checkpoint | 記錄器 | 任何失敗都 exit 0；錯誤寫進 `.git/serendipity/error.log` |
-| recall-lessons | SessionStart | 只印指標；`SE_EVAL` 時不注入；最多 10 則 |
+| guard-branch | branch gate | warn (`SE_GUARD_BRANCH_MODE`, block becomes optional); for Bash, decides only on a real git commit |
+| guard-critical | critical gate | block (`SE_GUARD_CRITICAL_MODE`); blocks when it cannot decide; the backup tag must point to HEAD; suggests a tag name |
+| check-router | router gate | block (`SE_CHECK_ROUTER_MODE`); the three-way check runs on canonical `skills/` (core + extended); broken `/se-xxx` links in always-on files; skips when no routing file was touched; also checks that `.claude/skills` matches the manifest (same as `sync_skills.py check`) |
+| check-memory | memory gate | block (`SE_CHECK_MEMORY_MODE`); source, promoted, validated, INDEX in both directions; skips when `docs/lessons/` was not touched |
+| guard-discard | discard gate | a Python prefilter first, and `checkpoint.py discard-check` only on a hit (import or child process); `SE_ALLOW_DISCARD=1` lets it through |
+| guard-done | Stop | blocks only once (`stop_hook_active`); runs router and memory; the learning signal accepts only exit 3 from `checkpoint.py learned`; does not ask with `SE_EVAL` or `SE_LEARN_NUDGE=off` |
+| checkpoint | recorder | exit 0 on any failure; errors go to `.git/serendipity/error.log` |
+| recall-lessons | SessionStart | prints only pointers; no injection with `SE_EVAL`; at most 10 lessons |
 
-- **B3：保留 2.0.0 的錯誤政策**：一次性 `BREAK_GLASS`；hook 內部錯誤時只擋高風險操作（`raw_high_risk`），其他放行並印出修法。強制 UTF-8 輸出。
-- **B4：減少直譯器啟動次數。**
-  - 每個事件只啟動一個 Python 行程，例如 `pretool.py` 依 tool_name 跑該跑的 gate；每個 gate 各自 try，一個出錯不影響其他。
-  - checkpoint 的非同步事件照 main 的註冊方式。
-  - `if` 預篩可以保留，但只能當作省時的手段，不能拿來決定擋不擋。
-  - 量測：在這台 Windows 上比較 Bash 一次呼叫的 hook 額外延遲，main 與移植版各量一次，結果寫進 ABLATION。
-- **B5：測試。**
-  - 把 `selftest.sh` 的每一個案例改寫成 `tests/test_hooks.py`（unittest，暫存 git repo），案例數不減。
-  - 另外加上 D3 列出的 2.0.0 漏判案例。
-  - `selftest.sh` 刪除；文件裡的用法改為 `python -m unittest`。
-- **B6：設定檔。**
-  - `.claude/settings.json`（`CLAUDE_PROJECT_DIR`）與 `.claude/hooks/hooks.json`（plugin，`CLAUDE_PLUGIN_ROOT`）都要註冊 main 的全部事件：PreToolUse、Stop、SessionStart、PostToolUse、PostToolUseFailure、StopFailure、UserPromptSubmit，指向 Python。
-  - `python` 不存在時的說明沿用 2.0.0 README。
+- **B3: keep the error policy of 2.0.0:** a one-time `BREAK_GLASS`; on an internal hook error only high-risk operations (`raw_high_risk`) are blocked, and everything else passes with a note on how to fix it. UTF-8 output is forced.
+- **B4: start the interpreter less often.**
+  - One Python process per event, for example `pretool.py` running the gates needed for tool_name. Each gate has its own try, so one error does not affect the others.
+  - Asynchronous checkpoint events are registered the way main does it.
+  - The `if` prefilter may stay, but only to save time and never to decide what is blocked.
+  - Measure: the extra hook latency of one Bash call on this Windows machine, once for main and once for the port, with the result written in ABLATION.
+- **B5: tests.**
+  - Rewrite every case of `selftest.sh` in `tests/test_hooks.py` (unittest, temporary git repos), with no fewer cases.
+  - Add the cases from D3 that 2.0.0 missed.
+  - Delete `selftest.sh`; documents use `python -m unittest`.
+- **B6: settings.**
+  - `.claude/settings.json` (`CLAUDE_PROJECT_DIR`) and `.claude/hooks/hooks.json` (plugin, `CLAUDE_PLUGIN_ROOT`) must both register all of main's events, pointing to Python: PreToolUse, Stop, SessionStart, PostToolUse, PostToolUseFailure, StopFailure, UserPromptSubmit.
+  - What to do when `python` is missing stays as in the 2.0.0 README.
 
-### C. 工具
+### C. Tools
 
-- `capabilities.py`：hook 偵測同時認得 `.py`；skill 偵測讀 flat 的 `.claude/skills/*/SKILL.md`。flat 之後原本的 glob 就正確，另外標示核心或延伸。
-- `promote_skill.py`：升級時寫入 canonical `skills/extended/<name>` 與 `skills/INDEX.md`，然後執行 `sync_skills.py build` 與 `install --layout flat`。不再直接寫 `.claude/skills/`。
-- `checkpoint.py`、`lessons.py`、`mine.py`：不動。
-- `docs/eval/bench/bench.py`、`run_eval.py`：只修路徑與 hook 名稱。
+- `capabilities.py`: hook detection also recognizes `.py`; skill detection reads the flat `.claude/skills/*/SKILL.md`. With flat, the original glob is right again. It also marks core and extended.
+- `promote_skill.py`: a promotion writes to canonical `skills/extended/<name>` and `skills/INDEX.md`, then runs `sync_skills.py build` and `install --layout flat`. It no longer writes to `.claude/skills/` directly.
+- `checkpoint.py`, `lessons.py`, `mine.py`: unchanged.
+- `docs/eval/bench/bench.py`, `run_eval.py`: only paths and hook names are fixed.
 
-### D. 常駐面與文件
+### D. Always-on content and documents
 
-- **根目錄 `CLAUDE.md`**：用 main 的版本。只改兩處：
-  - 路由表的 skill 索引連結改為 `skills/INDEX.md`，並加一行「`.claude/skills/` 是同步產物」；
-  - 第 2 條的 skill 名稱改為 `se-minimal-implementation`。
-  - 2.0.0 新增的第 4 條（驗證碰到交付物）與第 5 條（backup tag）不常駐：第 5 條已有 hook 與 `git-workflow.md`，第 4 條在核心 skill 裡。
-- **`.claude/CLAUDE.md`**：用 main 的精簡版。
-- **`rules/harness-maintenance.md`**：
-  - 用 main 的版本，hook 名稱改為 Python；
-  - 契約 1 寫明 canonical 是 `skills/`、`.claude/skills` 由同步產生；
-  - 加一條「改 skill 只改 `skills/`，然後 build／install／check」。
-- **`rules/git-workflow.md`**：用 main 的版本，只改 hook 名稱。
-- **`ABLATION.md`**：
-  - 用 main 的版本；hook 表改為 Python 名稱；
-  - 日誌加一列 2026-11-18（2.1.0：哪些變了、哪些沒變、B4 的量測）；
-  - 常駐行數重新計算。
-- **`AGENTS.md`、`README.md`、`docs/USAGE.md`、`DESIGN_RATIONALE.md`、`RUNBOOK.md`、`EXECUTION_MODEL.md`**：
-  - 逐段合併，main 的內容優先；
-  - 2.0.0 帶入的段落只有：同步工具的用法、Python hooks 的說明、核心與延伸的區分。
-- **Lessons**：
-  - 2.0.0 的 L0006（cp950）改號為 **L0015**（檔名 `0015-…`），補上 `source: self-observed`；
-  - INDEX 取兩邊聯集；
-  - 所有提到「L0006（cp950）」的地方改為 L0015：hooklib 註解、CHANGELOG、Agora 的開發日誌。
-- **`.out-of-scope/`**：沿用 main 的。
+- **Root `CLAUDE.md`:** main's version, with two changes:
+  - the skill index link in the routing table becomes `skills/INDEX.md`, with a line saying that `.claude/skills/` is sync output;
+  - the skill name in item 2 becomes `se-minimal-implementation`.
+  - Items 4 (verification touches the deliverable) and 5 (backup tag), added in 2.0.0, are not always-on: item 5 has a hook and `git-workflow.md`, and item 4 is in the core skills.
+- **`.claude/CLAUDE.md`:** main's short version.
+- **`rules/harness-maintenance.md`:**
+  - main's version, with Python hook names;
+  - contract 1 says that canonical is `skills/` and that `.claude/skills` is generated by syncing;
+  - one new line: change skills only in `skills/`, then build / install / check.
+- **`rules/git-workflow.md`:** main's version, only hook names change.
+- **`ABLATION.md`:**
+  - main's version, with Python names in the hook table;
+  - a history row for 2026-11-18 (2.1.0: what changed, what did not, the measurement from B4);
+  - always-on lines counted again.
+- **`AGENTS.md`, `README.md`, `docs/USAGE.md`, `DESIGN_RATIONALE.md`, `RUNBOOK.md`, `EXECUTION_MODEL.md`:**
+  - merged section by section, with main's content first;
+  - from 2.0.0 only: how to use the sync tool, notes on the Python hooks, the distinction between core and extended.
+- **Lessons:**
+  - L0006 (cp950) of 2.0.0 becomes **L0015** (file name `0015-…`), with `source: self-observed` added;
+  - INDEX is the union of both sides;
+  - every mention of "L0006 (cp950)" becomes L0015: comments in hooklib, CHANGELOG, Agora's development log.
+- **`.out-of-scope/`:** main's.
 
-### E. 下游
+### E. Downstream
 
-1. SE 做 `build`，產生 2.1.0 的 bundle。
-2. Agora：`install --dest harness/se`（bundle 版面）→ `cargo test` → commit 到 main → 推送。是否發 v0.6.1 另外詢問。
-3. SE-Codex：`install … --dest .agents/skills` → `python se.py test` → commit 到 `feat/se-v2-skills`，PR #1 會跟著更新。
+1. SE runs `build` and produces the 2.1.0 bundle.
+2. Agora: `install --dest harness/se` (bundle layout) → `cargo test` → commit to main → push. Whether to release v0.6.1 is asked separately.
+3. SE-Codex: `install … --dest .agents/skills` → `python se.py test` → commit to `feat/se-v2-skills`, which updates PR #1.
 
-## 分工與順序
+## Who does what, in which order
 
-1. **Claude**：在 `feat/skills-bundle` 做 `git merge origin/main`。
-   - 衝突的 hooks 先保留 main 的 Bash 版，settings 也指向 Bash，讓合併 commit 可以運作。
-   - 其他衝突依 A、D 解決。
-   - 跑 main 的 `bash .claude/hooks/selftest.sh` 與 2.0.0 的 unittest，然後 commit。
-2. **GPT**：在新的 worktree 做 B 與 C。
-   - 驗收條件：`selftest.sh` 的每一個案例都有對應的 unittest 而且通過；D3 的案例通過；B4 的量測寫好。
-   - Claude 審查後合入分支。
-3. **Claude**：做 A2–A6 的同步版面與 skill 移植、E 的下游，最後推送。
-4. 最後驗收：
+1. **Claude:** `git merge origin/main` on `feat/skills-bundle`.
+   - Conflicting hooks first keep main's Bash version, and settings point to Bash too, so that the merge commit works.
+   - Other conflicts are resolved by A and D.
+   - Run main's `bash .claude/hooks/selftest.sh` and the 2.0.0 unittest, then commit.
+2. **GPT:** B and C in a new worktree.
+   - Acceptance: every case of `selftest.sh` has a matching unittest that passes; the D3 cases pass; the B4 measurement is written down.
+   - Merged into the branch after Claude's review.
+3. **Claude:** the sync layout and skill ports in A2–A6, the downstream work in E, then the push.
+4. Final acceptance:
    - `python -m unittest discover -s tests`
    - `sync_skills.py check --dest .claude/skills`
-   - Agora 156 個測試、SE-Codex 92 個測試
-   - PR #16 可以合併（`mergeable`）
+   - 156 tests in Agora, 92 tests in SE-Codex
+   - PR #16 can be merged (`mergeable`)
 
-## 未驗證（會寫進 PR）
+## Not verified (goes into the PR)
 
-- D1 的實際行為：可以用一次 `claude -p` 確認，會花使用者的額度。
-- 維護契約 #8 的觸發測試（`docs/eval/trigger-cases.md`）：核心 skill 的 description 從來沒在 Claude Code 測過觸發。要跑多次 `claude -p`，所以列給使用者決定。
+- The real behaviour behind D1. One `claude -p` could confirm it, at the cost of the user's quota.
+- The trigger test of maintenance contract #8 (`docs/eval/trigger-cases.md`). The core skill descriptions have never been tested for triggering in Claude Code. It needs many `claude -p` runs, so it is left for the user to decide.

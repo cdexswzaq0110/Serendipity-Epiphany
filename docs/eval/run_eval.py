@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Skill 觸發評測執行器。
+"""Runner for the skill trigger evaluation.
 
-案例的單一真相源是 trigger-cases.md 的表格，這支只負責跑與比對。
+The tables in trigger-cases.md are the only source of cases. This script only runs and compares them.
 
-用法：
-    python docs/eval/run_eval.py --list          # 只列出解析到的案例，不呼叫模型
-    python docs/eval/run_eval.py                 # 跑 A/B/D/E 組，每條 2 次
-    python docs/eval/run_eval.py --runs 1        # 快速版
-    python docs/eval/run_eval.py --only A        # 只跑 A 組
-    python docs/eval/run_eval.py --parse-only <file.jsonl>   # 驗證解析邏輯
+Usage:
+    python docs/eval/run_eval.py --list          # only list the parsed cases, no model call
+    python docs/eval/run_eval.py                 # run groups A/B/D/E/F, 2 runs per case
+    python docs/eval/run_eval.py --runs 1        # quick version
+    python docs/eval/run_eval.py --only A        # only group A
+    python docs/eval/run_eval.py --parse-only <file.jsonl>   # check the parsing logic
 
-前置：claude CLI 已安裝且已登入（`claude login`）。未登入時每條都會回
-「Not logged in」，本程式會偵測到並中止，不會把它算成 FAIL。
+Required: the claude CLI, installed and logged in (`claude auth login`). If the model never answers (no login,
+expired login, usage limit), this program stops instead of counting it as a FAIL.
 """
 import argparse
 import json
@@ -32,7 +32,7 @@ ROOT = Path(__file__).resolve().parents[2]
 CASES_MD = ROOT / "docs" / "eval" / "trigger-cases.md"
 RUNS_DIR = ROOT / "docs" / "eval" / "runs"
 
-ROW = re.compile(r"^\|\s*([ABDE]\d+)\s*\|(.+)\|\s*$")
+ROW = re.compile(r"^\|\s*([ABDEF]\d+)\s*\|(.+)\|\s*$")
 INDEPENDENT = {"session-trace", "user-prompt"}
 FLOOR_POSITIVE, FLOOR_COLLISION = 3, 2
 SKILL = re.compile(r"`([a-z0-9-]+)`")
@@ -63,11 +63,11 @@ def load_cases(only=None):
 
 
 def coverage(cases):
-    """每個受測 skill 的獨立來源覆蓋率。不足下限就是 unmeasured，不編分數。
+    """Coverage from independent sources for each skill. Below the floor it is unmeasured; no score is made up.
 
-    `authored`（照 skill 自己的 description 寫出來的案例）**不計入**——
-    用 description 寫的案例交給讀同一份 description 的判官，不可能失敗。
-    它測的是自我一致性，不是路由能力。
+    `authored` cases (written from the skill's own description) **do not count**.
+    A case written from the description and judged by something that reads the same description cannot fail.
+    It tests self-consistency, not routing.
     """
     stat = {}
     for c in cases:
@@ -87,7 +87,7 @@ def coverage(cases):
 
 
 def skills_used(stream):
-    """從 stream-json transcript 抽出實際載入的 skill 名稱。"""
+    """Extract the names of the skills really loaded from a stream-json transcript."""
     used, refused = [], False
     for line in stream.splitlines():
         line = line.strip()
@@ -98,24 +98,26 @@ def skills_used(stream):
         except ValueError:
             continue
         if d.get("type") == "assistant":
+            if d.get("error"):  # expired login, usage limit...: the model never answered, so this is not a routing result
+                refused = d["error"]
             for b in d.get("message", {}).get("content", []):
                 if b.get("type") == "tool_use" and b.get("name") == "Skill":
                     name = (b.get("input") or {}).get("skill")
                     if name:
                         used.append(name)
                 elif b.get("type") == "text" and "Not logged in" in (b.get("text") or ""):
-                    refused = True
+                    refused = "not logged in"
     return used, refused
 
 
-DISPATCH_PROBE = "我剛改完 .claude/hooks 底下那三支腳本，幫我做一次完整 review"
+DISPATCH_PROBE = "I just finished changing the three scripts under .claude/hooks. Do a complete review for me"
 
 
 def dispatch_groups(stream):
-    """每一則 assistant 訊息裡派了哪些 subagent。
+    """Which subagents each assistant message dispatched.
 
-    平行 = 同一則訊息內出現 2 個以上派發呼叫。分散在不同訊息就是序列化——
-    這是 rules/dispatch.md 第 3 條講的那個機制，也是這支探測唯一在看的東西。
+    Parallel = 2 or more dispatch calls in the same message. Spread over several messages they are serialized.
+    That is the mechanism behind rule 3 of rules/dispatch.md, and the only thing this probe looks at.
     """
     groups = []
     for line in stream.splitlines():
@@ -137,10 +139,10 @@ def dispatch_groups(stream):
 
 
 def max_batch(stream):
-    """整份 transcript 裡，單一 assistant 訊息最多同時發出幾個工具呼叫。
+    """The largest number of tool calls in one assistant message, over the whole transcript.
 
-    這是**儀器自檢**：若全程最大值是 1，代表這個執行環境根本不批次工具呼叫，
-    於是「有沒有並行派發」在這裡量不到——那是儀器的極限，不是被測系統壞掉。
+    This is the **instrument check**: if the maximum is 1, this environment does not batch tool calls at all,
+    so parallel dispatch cannot be measured here. That is the limit of the instrument, not a fault of the system.
     """
     best = 0
     for line in stream.splitlines():
@@ -171,26 +173,37 @@ def run_dispatch_probe(timeout):
     return dispatch_groups(raw), max_batch(raw)
 
 
+# Measure this repo, not the person running it. A personal CLAUDE.md, skill or memory can win the routing: on 2026-12-25 a
+# personal rule "scan unfamiliar repos first" took the first turn in most runs. Git status is left out because
+# uncommitted files make "continue" look like a resume. This applies to the evaluation process only.
+ISOLATE = ["--setting-sources", "project", "--settings", json.dumps({
+    "claudeMdExcludes": [(Path.home() / ".claude" / "CLAUDE.md").as_posix()],
+    "includeGitInstructions": False,
+    "autoMemoryEnabled": False,
+})]
+
+
 def run_case(case, timeout):
     proc = subprocess.run(
-        # 只給 Skill，刻意不給 Read/Grep：本案例集就存在被測的 repo 裡，
-        # 給了搜尋工具模型會 grep 到 trigger-cases.md 的答案欄（實測發生過）。
-        # 路由決策在第一輪就發生，不需要其他工具。
-        # 要用 --tools 才是真的只給 Skill：--allowedTools 只是「免問就放行」的清單，
-        # 唯讀的 Bash／Read 照樣能跑——2026-09-23 一個案例先跑了 git status 看到髒工作樹才決定。
+        # Only Skill, deliberately without Read/Grep: the cases live in the repo being tested, and with
+        # search tools the model greps the answer column of trigger-cases.md (this really happened).
+        # The routing decision is made in the first turn and needs no other tool.
+        # Only --tools really limits it to Skill. --allowedTools is just the list that runs without asking,
+        # and read-only Bash/Read still work: on 2026-09-23 one case ran git status, saw a dirty tree, then decided.
         ["claude", "-p", case["text"], "--output-format", "stream-json",
-         "--verbose", "--max-turns", "2", "--tools", "Skill", "--allowedTools", "Skill"],
+         "--verbose", "--max-turns", "2", "--tools", "Skill", "--allowedTools", "Skill", *ISOLATE],
         cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8",
         errors="replace", timeout=timeout, shell=(sys.platform == "win32"),
-        # SE_EVAL：會注入 context 的 hook（開工召回、斷點簡報）在評測 session 裡不說話——
-        # 注入的內容點名了被測的 skill，量到的會是注入，不是 description（docs/lessons/0011）。
+        # SE_EVAL: hooks that inject context (recall at start, checkpoint briefing) stay silent in evaluation sessions.
+        # What they inject names the skill under test, so we would measure the injection and not the description
+        # (docs/lessons/0011).
         env={**os.environ, "SE_EVAL": "1"},
     )
     return skills_used(proc.stdout or "")
 
 
 def judge(case, used):
-    hit = any(s in used for s in case["expect"]) if case["expect"] else True  # 只測「不該載入」的案例
+    hit = any(s in used for s in case["expect"]) if case["expect"] else True  # cases that only test "must not load"
     bad = [s for s in case["forbid"] if s in used]
     return hit and not bad, bad
 
@@ -198,45 +211,45 @@ def judge(case, used):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--runs", type=int, default=2)
-    ap.add_argument("--only", choices=["A", "B", "D", "E"])
+    ap.add_argument("--only", choices=["A", "B", "D", "E", "F"])
     ap.add_argument("--timeout", type=int, default=180)
     ap.add_argument("--list", action="store_true")
     ap.add_argument("--coverage", action="store_true",
-                    help="每個 skill 的獨立來源覆蓋率；不足下限回 unmeasured")
+                    help="coverage from independent sources per skill; below the floor it answers unmeasured")
     ap.add_argument("--parse-only")
     ap.add_argument("--dispatch", action="store_true",
-                    help="並行派發探測：雙軸 review 的兩個 Thread 有沒有在同一則訊息裡一次派出")
+                    help="parallel dispatch probe: are the two Threads of a two-axis review dispatched in the same message?")
     args = ap.parse_args()
 
     if args.parse_only:
         raw = Path(args.parse_only).read_text(encoding="utf-8")
         used, refused = skills_used(raw)
-        print("skills:", used, "| not-logged-in:", refused)
+        print("skills:", used, "| refused:", refused)
         groups = dispatch_groups(raw)
         batch = max_batch(raw)
-        print("派發分組:", groups or "（無）",
-              "→", "平行" if any(len(g) >= 2 for g in groups) else "序列／無派發")
-        print(f"單則訊息最大工具批次: {batch}",
-              "（=1 代表這份 transcript 量不到並行）" if batch <= 1 else "")
+        print("dispatch groups:", groups or "(none)",
+              "->", "parallel" if any(len(g) >= 2 for g in groups) else "serial / no dispatch")
+        print(f"largest tool batch in one message: {batch}",
+              "(<= 1 means this transcript cannot show parallelism)" if batch <= 1 else "")
         return 0
 
     if args.dispatch:
         groups, batch = run_dispatch_probe(max(args.timeout, 900))
-        print(f"派發訊息數 {len(groups)}，派發總數 {sum(len(g) for g in groups)}，"
-              f"全程單則訊息最大工具批次 {batch}")
+        print(f"messages with a dispatch: {len(groups)}, dispatches in total: {sum(len(g) for g in groups)}, "
+              f"largest tool batch in one message: {batch}")
         for i, g in enumerate(groups, 1):
-            print(f"  訊息 {i}: {g}" + ("   ← 平行" if len(g) >= 2 else ""))
+            print(f"  message {i}: {g}" + ("   <- parallel" if len(g) >= 2 else ""))
 
         if any(len(g) >= 2 for g in groups):
-            verdict, code = "PASS：兩軸在同一則訊息內一次派出", 0
+            verdict, code = "PASS: both axes were dispatched in the same message", 0
         elif batch <= 1:
             verdict, code = (
-                "INCONCLUSIVE：這個環境全程沒有任何一則訊息批次過兩個工具呼叫"
-                "（不只 Task，Read／Grep／Bash 也一樣）。並行派發在這裡量不到，"
-                "不能據此說配置有問題。", 0)
+                "INCONCLUSIVE: no message in this environment ever batched two tool calls "
+                "(not only Task; Read / Grep / Bash too). Parallel dispatch cannot be measured here, "
+                "so this does not show a problem with the setup.", 0)
         else:
-            verdict, code = ("FAIL：環境會批次工具呼叫，但這兩個派發被拆成多則訊息"
-                             "＝序列化", 1)
+            verdict, code = ("FAIL: the environment does batch tool calls, but these two dispatches were split "
+                             "over several messages, so they were serialized", 1)
         print(verdict)
 
         RUNS_DIR.mkdir(parents=True, exist_ok=True)
@@ -248,33 +261,33 @@ def main():
             json.dump({"date": stamp, "commit": sha, "probe": DISPATCH_PROBE,
                        "groups": groups, "max_tool_batch": batch,
                        "verdict": verdict}, fh, ensure_ascii=False, indent=2)
-        print(f"結果寫入 {out.relative_to(ROOT)}")
+        print(f"Result written to {out.relative_to(ROOT)}")
         return code
 
     cases = load_cases(args.only)
     if not cases:
-        print("沒有解析到任何案例——檢查 trigger-cases.md 的表格格式", file=sys.stderr)
+        print("No cases were parsed. Check the table format in trigger-cases.md", file=sys.stderr)
         return 2
 
     if args.coverage:
         stat = coverage(cases)
-        print(f"覆蓋率下限：{FLOOR_POSITIVE} 條獨立來源正例 ＋ {FLOOR_COLLISION} 條碰撞")
+        print(f"Coverage floor: {FLOOR_POSITIVE} positive cases from independent sources + {FLOOR_COLLISION} collisions")
         print()
-        print(f"{'skill':26s} {'獨立正例':>8s} {'碰撞':>6s} {'authored':>9s}  判定")
+        print(f"{'skill':26s} {'positive':>8s} {'collision':>9s} {'authored':>9s}  verdict")
         for sk in sorted(stat):
             d = stat[sk]
-            print(f"{sk:26s} {d['positive']:>8d} {d['collision']:>6d} "
+            print(f"{sk:26s} {d['positive']:>8d} {d['collision']:>9d} "
                   f"{d['authored']:>9d}  {d['verdict']}")
         n_bad = sum(1 for d in stat.values() if not d["sufficient"])
         print()
-        print(f"{n_bad}/{len(stat)} 個 skill 的案例覆蓋率不足，判定為 unmeasured。")
-        print("unmeasured 不是失敗，是**還沒有資格宣稱數字**。回填獨立來源案例才算數。")
+        print(f"{n_bad}/{len(stat)} skills do not have enough case coverage and are unmeasured.")
+        print("unmeasured is not a failure. It means **no number may be claimed yet**. Add cases from independent sources.")
         return 0
 
     if args.list:
         for c in cases:
-            print(f"{c['id']}  {c['text']}\n     該載入 {c['expect']}  不該 {c['forbid']}")
-        print(f"\n共 {len(cases)} 條")
+            print(f"{c['id']}  {c['text']}\n     should load {c['expect']}  must not {c['forbid']}")
+        print(f"\n{len(cases)} cases")
         return 0
 
     results, passes = [], 0
@@ -283,15 +296,16 @@ def main():
         for i in range(args.runs):
             used, refused = run_case(c, args.timeout)
             if refused:
-                print("claude CLI 未登入。先跑 `claude login`，再重跑本程式。", file=sys.stderr)
+                print(f"The claude CLI got no answer from the model ({refused}). Nothing was scored. "
+                      "For a login problem run `claude auth login`, then run this program again.", file=sys.stderr)
                 return 3
             ok, bad = judge(c, used)
             runs.append({"used": used, "ok": ok, "forbidden_hit": bad})
-            print(f"  {c['id']} run{i+1}: {'PASS' if ok else 'FAIL'}  載入={used or '（無）'}")
+            print(f"  {c['id']} run{i+1}: {'PASS' if ok else 'FAIL'}  loaded={used or '(none)'}")
         allok = all(r["ok"] for r in runs)
         passes += allok
         results.append({**c, "runs": runs, "pass": allok})
-        print(f"{c['id']}: {'PASS' if allok else 'FAIL'}（{args.runs} 次都對才算 PASS）\n")
+        print(f"{c['id']}: {'PASS' if allok else 'FAIL'} (PASS only if all {args.runs} runs are right)\n")
 
     sha = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=str(ROOT),
                          capture_output=True, text=True).stdout.strip()
@@ -303,9 +317,9 @@ def main():
                    "passed": passes, "total": len(cases), "cases": results},
                   fh, ensure_ascii=False, indent=2)
 
-    print(f"命中 {passes}/{len(cases)}（每條跑 {args.runs} 次）")
-    print(f"結果寫入 {out.relative_to(ROOT)}")
-    print("把這個數字填進 trigger-cases.md 的執行紀錄。")
+    print(f"Passed {passes}/{len(cases)} ({args.runs} runs per case)")
+    print(f"Result written to {out.relative_to(ROOT)}")
+    print("Enter this number in the run log of trigger-cases.md.")
     return 0
 
 

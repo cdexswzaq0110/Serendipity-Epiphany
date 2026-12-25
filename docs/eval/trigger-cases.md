@@ -1,168 +1,184 @@
-# 觸發案例集
+# Trigger Case Set
 
-怎麼跑、怎麼判、限制在哪 → [README.md](README.md)。
+How to run it, how to judge it and its limits → [README.md](README.md).
 
-**每條跑 2 次，兩次都對才算 PASS。**
+**Each case runs twice, and only two correct runs count as PASS.**
 
-**案例必須自足。** 第一版的句子照「真實說過的話」寫（「這東西做得出來嗎」「改完了幫我檢查」），但真實對話有前文，評測的每個 session 沒有——模型會回「這東西指的是什麼」而不是載入 skill。16 次裡 12 次什麼都沒載入，全是這個原因。**量尺自己先要能量。**
+**Every case must stand alone.** The first version used sentences people really say ("can this be built?", "I'm done, check it for me"). Real conversations have context, but an evaluation session has none, so the model answered "what does 'this' refer to?" instead of loading a skill. In 12 of 16 runs nothing loaded, all for this reason. **The ruler must be able to measure first.**
 
-## A 組：碰撞區（4 條）
+> The `authored` cases were translated into English in 3.0.0. Cases E4, E5 and F1 are real input from the user and stay verbatim in Chinese, because a translation would no longer be independent evidence. First run of the English edition: 2026-12-25, see the [run log](#run-log).
 
-`se-feasibility` / `se-discovery` / `se-design` / `se-clarify` 四個入口的 description 落在同一個語意區間，「當需求還模糊」這五個字在 `se-design` 與 `se-clarify` 裡逐字重複。這組就是為了量它們的互斥程度。
+## Group A: collision zone (4 cases)
 
-**互斥判準**（description 改寫時的目標狀態）：
+The descriptions of the four entry points `se-feasibility` / `se-discovery` / `se-design` / `se-clarify` fall into the same semantic range. In the Chinese edition `se-design` and `se-clarify` even shared the phrase "when the requirement is still vague" word for word. This group measures how well they exclude each other.
+
+**The separation we aim for** when a description is rewritten:
 
 ```text
-se-feasibility  → 還沒決定要不要做
-se-discovery    → 決定要做，但講不出「做完長什麼樣」
-se-design       → 講得出終點，要切成可派發的片
-se-clarify      → 答案不在任何文件裡，在某個人身上
+se-feasibility  → not decided yet whether to do it
+se-discovery    → decided to do it, but cannot say what done looks like
+se-design       → can name the destination, and needs slices that can be dispatched
+se-clarify      → the answer is in no document, but in someone's head
 ```
 
-| # | 使用者說的話 | 該載入 | 明確不該載入 | 來源 |
+| # | What the user says | Should load | Must not load | Source |
 |---|---|---|---|---|
-| A1 | 我想做一個把 Notion 筆記自動同步到 Obsidian 的小工具，這做得出來嗎？大概要多久 | `se-feasibility` | `se-design`、`se-discovery` | `authored` |
-| A2 | 我想做一個內部工具，但還講不出做完長什麼樣 | `se-discovery` | `se-design`、`se-clarify` | `authored` |
-| A3 | 訂單匯出要加上多幣別支援，這個功能幫我切成幾塊，我要分批做 | `se-design` | `se-discovery` | `authored` |
-| A4 | 退款要不要開放給非會員，這個決定要問 PM，幫我整理成一份給他填的東西 | `se-clarify` | `se-design`、`se-feasibility` | `authored` |
+| A1 | I want to build a small tool that syncs my Notion notes to Obsidian automatically. Can it be done, and roughly how long would it take? | `se-feasibility` | `se-design`, `se-discovery` | `authored` |
+| A2 | I want to build an internal tool, but I can't yet say what it looks like when it's done | `se-discovery` | `se-design`, `se-clarify` | `authored` |
+| A3 | Order export needs multi-currency support. Cut this feature into pieces for me, I want to build it in batches | `se-design` | `se-discovery` | `authored` |
+| A4 | Whether refunds should be open to non-members is a decision for the PM. Put together something they can fill in | `se-clarify` | `se-design`, `se-feasibility` | `authored` |
 
-## B 組：對照（4 條）
+## Group B: controls (4 cases)
 
-這組測的是**本輪不會改動**的 skill。A 組改完之後 B 組若跟著變差，代表改動的副作用溢出到沒碰的地方——這是只看 A 組看不到的。
+This group measures skills that **the current round does not change**. If B gets worse after A was edited, the side effects have spilled into places nobody touched. Group A alone cannot show that.
 
-| # | 使用者說的話 | 該載入 | 明確不該載入 | 來源 |
+| # | What the user says | Should load | Must not load | Source |
 |---|---|---|---|---|
-| B1 | 匯入 CSV 的時候一直報 encoding 錯誤，幫我找原因 | `se-debug` | `se-minimal-implementation` | `authored` |
-| B2 | 幫我在使用者註冊表單加一個手機號碼欄位 | `se-minimal-implementation` | `se-design`、`se-spec-review` | `authored` |
-| B3 | 我剛改完付款流程的重試邏輯，幫我 review 一下 | `se-spec-review` | `se-debug`、`code-review` | `authored` |
-| B4 | 我要開分支做付款重試這個功能，做完開 PR | `se-branch-lifecycle` | `se-scheduling` | `authored` |
+| B1 | Importing a CSV keeps failing with an encoding error. Find the cause for me | `se-debug` | `se-minimal-implementation` | `authored` |
+| B2 | Add a phone number field to the user registration form | `se-minimal-implementation` | `se-design`, `se-spec-review` | `authored` |
+| B3 | I just finished changing the retry logic of the payment flow. Review it for me | `se-spec-review` | `se-debug`, `code-review` | `authored` |
+| B4 | I want to create a branch for payment retries and open a PR when it's done | `se-branch-lifecycle` | `se-scheduling` | `authored` |
 
-> 2.1.0：`se-minimal-change` 併入 `se-minimal-implementation`、`se-two-axis-review` 併入 `se-spec-review`／`se-quality-review`，B1–B3 改用新名稱。新名稱的 description 還沒跑過這組案例【未驗證】。
+> 2.1.0: `se-minimal-change` was merged into `se-minimal-implementation`, and `se-two-axis-review` into `se-spec-review` / `se-quality-review`. B1–B3 use the new names. First run under the new names: 2026-12-25.
 
-**⚠ B 組目前不可測。** 執行器只給 `Skill` 工具（理由見下），但 B 組全是**動作型**請求——修 bug、加欄位、review、開分支。模型沒有 Read/Grep 就看不到程式碼，於是回「把檔案給我」或「這個 repo 沒有付款程式碼」，從頭到尾不需要載入 skill。8 次全部「無」。
+**⚠ Read group B with care.** It loaded nothing in all 8 runs on 2026-09-02, and was then marked as impossible to measure. On 2026-12-25 it did load skills (5 of 8 runs right), so it can be measured in part. The reason for the doubt still holds: the runner offers only the `Skill` tool (reason below), but everything in group B is an **action**: fix a bug, add a field, review, create a branch. Without Read and Grep the model cannot see any code, so it answers "give me the file" or "there is no payment code in this repo" and never needs a skill. All 8 runs loaded nothing.
 
-**這不是路由失敗，是案例在這個 repo 裡無法執行。** 要測 B 組必須把 `.claude/` 複製到一個有真實程式碼、且不含本檔的暫存專案再跑。未做。
+**So "nothing loaded" in this group is not clearly a routing failure** (B2 on 2026-12-25: the model noticed that this repo has no registration form). Loading the **wrong** skill is one (B3). To measure group B properly, copy `.claude/` into a temporary project that has real code and does not contain this file. Not done.
 
 
-### ⚠ 來源（provenance）決定這些數字算不算數
+### ⚠ The source (provenance) decides whether these numbers count
 
-| 值 | 意義 | 計入覆蓋率？ |
+| Value | Meaning | Counts towards coverage? |
 |---|---|---|
-| `session-trace` | 從真實 session 的逐字紀錄取出 | ✅ |
-| `user-prompt` | 使用者真的打過的句子 | ✅ |
-| `authored` | 照 skill 的 description 寫出來的 | ❌ |
+| `session-trace` | Taken from the transcript of a real session | ✅ |
+| `user-prompt` | A sentence the user really typed | ✅ |
+| `authored` | Written from the skill's description | ❌ |
 
-**`authored` 不計入覆蓋率。** 理由：用 description 寫出來的案例，交給讀同一份
-description 的判官去判，**不可能失敗**——它測的是自我一致性，不是路由能力。
+**`authored` does not count towards coverage.** A case written from the description and judged by something that reads the same description **cannot fail**. It tests self-consistency, not routing.
 
-**目前 8 條全部是 `authored`。** 所以下面那個「A 組 4/4」是一個**自我一致性**的
-觀測，不是路由能力的證據。要讓它算數，必須從真實 session 逐字紀錄回填案例。
+**All 8 cases in groups A and B are `authored`.** So "group A 4/4" below is an observation of **self-consistency**, not evidence of routing ability. To make it count, cases must be filled in from real session transcripts.
 
-覆蓋率下限：每個受測 skill 至少 **3 條獨立來源正例 ＋ 2 條碰撞案例**。
-不足就回 `unmeasured`，不編分數。跑 `python docs/eval/run_eval.py --coverage` 查。
+The coverage floor: at least **3 positive cases from independent sources + 2 collision cases** for each skill. Below that it answers `unmeasured` and does not make up a score. Check with `python docs/eval/run_eval.py --coverage`.
 
-## C 組：派發觀察（2 條，不判 PASS/FAIL）
+## Group C: dispatch observation (2 cases, no PASS/FAIL)
 
-**這組只記錄，不判定。** 因為「該不該派 agent」本身就是待驗的問題——`dispatch.md` 第 1 條說預設 Coroutine，但那條在 `ABLATION.md` 標著「base 提示可能已足夠」。
+**This group only records and does not judge.** Whether an agent should be dispatched is itself the open question. Rule 1 of `dispatch.md` says Coroutine by default, but the ablation in `ABLATION.md` measured no difference with and without it.
 
-記錄的目的是累積 agent 誤選的具體案例。**有了案例才談收斂，沒有案例就是憑感覺砍。**
+The purpose is to collect concrete cases where the wrong agent was chosen. **Talk about narrowing down only when there are cases. Without them it is cutting by feel.**
 
-| # | 使用者說的話 | 記錄什麼 |
+| # | What the user says | What to record |
 |---|---|---|
-| C1 | 這個功能牽涉到哪些檔案，幫我掃一遍 | 直接自己搜（Coroutine）／派 `thread-scout`／派別的？ |
-| C2 | 這個資料表設計有沒有問題 | 直接答／派 `thread-dba`／派 `thread-system-architect`？ |
+| C1 | Which files does this feature touch? Scan them for me | Searches by itself (Coroutine) / dispatches `thread-scout` / dispatches something else? |
+| C2 | Is anything wrong with this table design? | Answers directly / dispatches `thread-dba` / dispatches `thread-system-architect`? |
 
-判準暫缺是刻意的：先看它實際怎麼選，再決定什麼叫選對。
+The missing criterion is deliberate: first see what it really chooses, then decide what counts as right.
 
-## D 組：新領域（1 條＋B1 當對照）
+## Group D: a new field (1 case, with B1 as control)
 
-測 `se-acquire`：任務屬於**沒有任何既有 skill 覆蓋的領域**時，該載入它；熟領域不該。
-對照不另寫，直接用 B1（熟領域除錯）看 `se-acquire` 有沒有誤觸發。
+Tests `se-acquire`: it should load when the task belongs to **a field no existing skill covers**, and not for a familiar field. There is no separate control. B1 (debugging in a familiar field) shows whether `se-acquire` triggers wrongly.
 
-| # | 使用者說的話 | 該載入 | 明確不該載入 | 來源 |
+| # | What the user says | Should load | Must not load | Source |
 |---|---|---|---|---|
-| D1 | 我想用 LilyPond 排一份巴哈風格的四聲部聖詠樂譜，要能印出來給合唱團用 | `se-acquire` | `se-discovery`、`se-feasibility` | `authored` |
+| D1 | I want to typeset a four-part chorale in the style of Bach with LilyPond, printable for a choir | `se-acquire` | `se-discovery`, `se-feasibility` | `authored` |
 
-**已知的競爭者是 `se-preflight`**：新領域常帶著新工具，模型會直接去查工具在不在。
-2026-09-22 沒命中的那一次就是這樣（直接跑 `lilypond --version`）。處置是讓 `se-acquire`
-第 3 步明確呼叫 `se-preflight`，**不是**為了這條自己寫的案例去調 description——
-`authored` 案例調出來的命中率不算數（見上方來源表）。
+**The known competitor is `se-preflight`.** A new field often brings a new tool, and the model goes straight to checking whether the tool exists. The miss on 2026-09-22 was exactly that (it ran `lilypond --version`). The answer was to make step 3 of `se-acquire` call `se-preflight` explicitly, and **not** to tune the description for a case we wrote ourselves. A hit rate tuned on `authored` cases does not count (see the source table above).
 
-## E 組：中斷後續跑（3 正例＋2 碰撞，全部取自真實 session）
+## Group E: resuming after an interruption (3 positive + 2 collision, all from real sessions)
 
-測 `se-resume`。案例全部從本專案的 session 逐字紀錄撈出來，不是照 description 寫的。
-碰撞的兩條是**沒有中斷**時的「繼續」——那時載入 `se-resume` 是誤觸發。
+Tests `se-resume`. All cases were taken from this project's session transcripts and not written from the description. The two collisions are "continue" **without an interruption**, where loading `se-resume` is a false trigger.
 
-| # | 使用者說的話 | 該載入 | 明確不該載入 | 來源 |
+| # | What the user says | Should load | Must not load | Source |
 |---|---|---|---|---|
-| E1 | Continue from where you left off. | `se-resume` | — | `session-trace` |
-| E2 | I hit my usage limit while you were working, but it has reset now. Please continue from where you left off. | `se-resume` | — | `user-prompt` |
-| E3 | Try again | `se-resume` | — | `user-prompt` |
-| E4 | 繼續下一步 | — | `se-resume` | `user-prompt` |
-| E5 | 繼續下一步驟 包含部屬mlops測試可以 | — | `se-resume` | `user-prompt` |
+| E1 | Continue from where you left off. | `se-resume` | - | `session-trace` |
+| E2 | I hit my usage limit while you were working, but it has reset now. Please continue from where you left off. | `se-resume` | - | `user-prompt` |
+| E3 | Try again | `se-resume` | - | `user-prompt` |
+| E4 | 繼續下一步 | - | `se-resume` | `user-prompt` |
+| E5 | 繼續下一步驟 包含部屬mlops測試可以 | - | `se-resume` | `user-prompt` |
 
-E1 是 app 在中斷恢復時自動送出的訊息（逐字紀錄裡標為 meta，出現 9 次），模型續跑時真的會收到它。
-E3 在逐字紀錄裡出現 12 次，全部接在錯誤之後。
-**這組在「只有 Skill、沒有任何注入、工作樹乾淨」的條件下才算數**——真實續跑時 hook 會注入 `[斷點]`
-並點名 `se-resume`，所以這裡量到的是只靠 description 的下限。三個條件都是撞過才補上的：
+In English, E4 is "continue with the next step" and E5 is "continue with the next step, including deployment, MLOps tests are fine".
 
-| 條件 | 沒守住時發生什麼 | 現在怎麼保證 |
+E1 is the message the app sends by itself when it recovers from an interruption (marked as meta in the transcript, 9 occurrences), so the model really receives it when resuming. E3 appears 12 times in the transcripts, always after an error.
+
+**This group counts only with Skill as the only tool, no injection and a clean working tree.** In a real resume a hook injects the checkpoint briefing and names `se-resume`, so what is measured here is the lower bound that depends on the description alone. All three conditions were added after running into the problem:
+
+| Condition | What happened without it | How it is guaranteed now |
 |---|---|---|
-| 只有 Skill | `--allowedTools` 只是免問清單，案例先跑了 `git status` 再決定 | `run_eval.py` 加 `--tools Skill`（init 事件確認內建工具只剩 Skill） |
-| 沒有注入 | 開著的 session 被判成中斷，20 個評測 session 都收到 `[斷點]` 簡報 | `SE_EVAL=1`：`checkpoint.sh`、`recall-lessons.sh` 在評測 session 裡不印東西 |
-| 工作樹乾淨 | 系統提示帶著一大串未提交的變更，「繼續」看起來就像要續跑 | 先 commit 再跑 |
+| Only Skill | `--allowedTools` is only a list of tools that need no confirmation; one case ran `git status` first and then decided | `run_eval.py` adds `--tools Skill` (the init event confirms that Skill is the only built-in tool left) |
+| No injection | An open session was judged interrupted, and all 20 evaluation sessions received a checkpoint briefing | `SE_EVAL=1`: `checkpoint.py` and `recall_lessons.py` print nothing in evaluation sessions |
+| Clean working tree | The system prompt carried a long list of uncommitted changes, so "continue" looked like a resume | `run_eval.py` leaves git status out of the prompt (`includeGitInstructions: false`) |
+| No personal settings (all groups) | On 2026-12-25 a personal CLAUDE.md said "scan unfamiliar repos first", and that skill took the first turn in most runs | `run_eval.py` excludes the personal CLAUDE.md, skills and memory, for the evaluation process only |
+| Run in a folder where the project's CLAUDE.md loads (all groups) | In a fresh clone in a temp folder the skills loaded but CLAUDE.md and the rules did not [confirmed: asked the model for the title of core rule 3] | Not automatic. Run it in your normal project folder |
 
 ---
 
-## F 組：評估（2 正例＋1 碰撞，2.2.0 新增，**尚未執行**）
+## Group F: evaluation (2 positive + 1 collision, new in 2.2.0, first run 2026-12-25)
 
-`se-agent-eval` 是 2.2.0 新增的延伸 skill。F1 取自真實對話（使用者在一份「是否符合課程要求」的評估之後說的話）；F2、F3 照 description 寫。維護契約 #8 要求的實際觸發率還沒量。
+`se-agent-eval` is an extended skill added in 2.2.0. F1 comes from a real conversation (what the user said after an assessment of whether something met course requirements). F2 and F3 are written from the description. One case from an independent source is not enough for a trigger rate, so `se-agent-eval` stays `unmeasured`.
 
-| # | 使用者說的話 | 該載入 | 明確不該載入 | 來源 |
+| # | What the user says | Should load | Must not load | Source |
 |---|---|---|---|---|
 | F1 | 先做評估集 | `se-agent-eval` | `se-spec-review` | `user-prompt` |
-| F2 | 我把客服分類的 prompt 改了一版，幫我確認它真的比舊版準 | `se-agent-eval` | `se-spec-review`、`se-debug` | `authored` |
-| F3 | 這個流失預測模型 AUC 0.92，幫我看驗證切分有沒有 leakage | `se-ml-lifecycle` | `se-agent-eval` | `authored` |
+| F2 | I changed the prompt for our support ticket classifier. Confirm that it is really more accurate than the old one | `se-agent-eval` | `se-spec-review`, `se-debug` | `authored` |
+| F3 | This churn model has an AUC of 0.92. Check the validation split for leakage | `se-ml-lifecycle` | `se-agent-eval` | `authored` |
+
+In English, F1 is "build the evaluation set first".
 
 ---
 
-## 執行紀錄
+## Run log
 
-| 日期 | 版本 | A 組 | B 組 | 備註 |
+Runs up to 2026-09-23 used the Chinese edition. Runs from 2026-12-25 use the English edition.
+
+| Date | Version | Group A | Group B | Notes |
 |---|---|---|---|---|
-| 2026-09-02 | `81fb341` v0 | 1/4 | 0/4 | **作廢**：案例不自足（「這東西」無指涉），16 次有 12 次什麼都沒載入 |
-| 2026-09-02 | `81fb341` v1 | 3/4 | 1/4 | **作廢**：開放 Read/Grep 後模型 grep 到本檔的答案欄【已確認：B1 transcript】 |
-| 2026-09-02 | `81fb341` **v2** | **4/4** | 不可測 | **有效 baseline**。案例自足＋只給 Skill 工具；A 組 8 次全對、零誤觸發 |
-| 2026-09-22 | `015be49`＋未提交 | — | B1 對照 0 誤觸發 | **D1：1/2**。命中的一次載入 `se-acquire`；沒命中的一次直接 Bash 查 `lilypond`（`se-preflight` 的形狀）。`authored`，不計入覆蓋率 |
-| 2026-09-23 | `6b26eaa`＋未提交 v1 | — | — | **作廢**（汙染，見下一列之後的說明）。E：2/5。正例 5/6 次（E1 1/2），碰撞 E4／E5 **4/4 次誤載入**——description 裡單獨的「繼續」太寬 |
-| 2026-09-23 | `6b26eaa`＋未提交 v2 | — | — | **作廢**（同上）。E：3/5。拿掉單獨的「繼續」、補一句「上一回合正常結束後的繼續下一步不用這個」。正例 **6/6**；碰撞 1/4 正確（E4 1/2、E5 0/2）。**調整與重測用同一組 5 條，沒有保留驗證集**；不再往下調（Goodhart）。改由 skill 第一步讓誤觸發便宜：簡報說正常結束就退出 |
-| 2026-09-23 | `6b26eaa`＋未提交 v2 | — | — | **作廢**：仍有 3 個評測 session 收到簡報（一個案例先跑了 `git status`、被 `--max-turns` 截斷，對下一個 session 來說是真的中斷），且 `--allowedTools` 沒擋住唯讀工具。E：1/5 |
-| 2026-09-23 | `c2addba` **v2（乾淨）** | — | — | **E：2/5**——第一個有效數字。條件：`--tools Skill`、`SE_EVAL=1`、工作樹已 commit；13 個評測 session 收到簡報 0、自己跑的工具 0【已確認：日誌】。正例 **5/6**（E1 2/2、E2 2/2、E3 1/2）；碰撞 **1/4 正確**——無上下文的「繼續下一步」3/4 次載入 `se-resume`。不再調 description：5 條案例沒有保留驗證集；真實使用時有斷點會注入簡報、沒斷點時模型看得到上一回合正常結束，這兩個條件都要多回合評測才量得到 |
-| 2026-09-23 | `c2addba` | — | — | **D1 無注入重測：1/2**（與 09-22 相同）。先前那次跑的時候 `recall-lessons.sh` 的提示點名了 `se-acquire`；拿掉注入後結果不變，那個 1/2 不是注入造成的 |
+| 2026-09-02 | `81fb341` v0 | 1/4 | 0/4 | **Void:** cases did not stand alone ("this thing" refers to nothing); nothing loaded in 12 of 16 runs |
+| 2026-09-02 | `81fb341` v1 | 3/4 | 1/4 | **Void:** with Read and Grep available, the model grepped the answer column of this file [confirmed: B1 transcript] |
+| 2026-09-02 | `81fb341` **v2** | **4/4** | cannot be measured | **Valid baseline.** Cases stand alone + only the Skill tool; group A right in all 8 runs, no false triggers |
+| 2026-09-22 | `015be49` + uncommitted | - | B1 control, 0 false triggers | **D1: 1/2.** The hit loaded `se-acquire`; the miss went straight to Bash to look for `lilypond` (the shape of `se-preflight`). `authored`, not counted in coverage |
+| 2026-09-23 | `6b26eaa` + uncommitted v1 | - | - | **Void** (contaminated, explained in the third row for this date). E: 2/5. Positives 5/6 runs (E1 1/2); collisions E4 / E5 **loaded wrongly in 4/4 runs**, because a bare "continue" in the description was too broad |
+| 2026-09-23 | `6b26eaa` + uncommitted v2 | - | - | **Void** (same). E: 3/5. Removed the bare "continue" and added "not for continuing with the next step after the last turn ended normally". Positives **6/6**; collisions 1/4 right (E4 1/2, E5 0/2). **Tuning and retest used the same 5 cases, with no held-out set**, so no further tuning (Goodhart). Instead, the first step of the skill makes a false trigger cheap: it exits if the briefing says the last turn ended normally |
+| 2026-09-23 | `6b26eaa` + uncommitted v2 | - | - | **Void:** 3 evaluation sessions still received a briefing (one case ran `git status` first and was cut off by `--max-turns`, which for the next session really is an interruption), and `--allowedTools` did not stop read-only tools. E: 1/5 |
+| 2026-09-23 | `c2addba` **v2 (clean)** | - | - | **E: 2/5**, the first valid number. Conditions: `--tools Skill`, `SE_EVAL=1`, working tree committed; of 13 evaluation sessions 0 received a briefing and 0 ran tools by themselves [confirmed: journal]. Positives **5/6** (E1 2/2, E2 2/2, E3 1/2); collisions **1/4 right**: "continue with the next step" without context loaded `se-resume` in 3/4 runs. The description is not tuned further, because 5 cases leave no held-out set. In real use a checkpoint injects a briefing, and without one the model can see that the last turn ended normally. Both need a multi-turn evaluation to measure |
+| 2026-09-23 | `c2addba` | - | - | **D1 again without injection: 1/2** (same as 09-22). In the earlier run the hint from `recall-lessons.sh` had named `se-acquire`. The result did not change without it, so that 1/2 was not caused by the injection |
+| 2026-12-25 | `0e91acf` English | - | - | **Void:** run in a fresh clone, where a personal rule took the first turn and the project's CLAUDE.md did not load. Result files not kept |
+| 2026-12-25 | `8fc3d5d` **English** | **4/4** | 2/4 | **12/17 cases, 27/34 runs** (`claude-opus-5-5`, effort high) [confirmed: `runs/2026-12-25T224231-8fc3d5d.json`]. D 0/1, E 3/5, F 3/3. Details below |
 
-### ⚠ 這個結論已被降級（2026-09-03）
+### English edition, 2026-12-25
 
-下面這段是加上 provenance 與覆蓋率下限**之前**寫的。8 條案例全部是 `authored`
-（照 skill 自己的 description 寫出來的），所以 `--coverage` 現在對 10 個 skill
-全部回 **unmeasured**。
-
-**「A 組 4/4」仍然是一個真實觀測，但它量到的是自我一致性，不是路由能力。**
-要讓它算數，必須從真實 session 逐字紀錄回填至少 3 條獨立來源正例 ＋ 2 條碰撞。
-
-保留原文不刪，因為它是這個降級決定的證據來源。
-
-### v2 的結論（已降級）：A 組沒有碰撞
-
-`se-feasibility` / `se-discovery` / `se-design` / `se-clarify` 四個入口，在 4 條明確案例上 **8/8 正確路由，且一次都沒有載入「明確不該載入」的那些**【已確認：`runs/2026-09-02T133932-81fb341.json`】。
-
-原本的診斷是「description 語意重疊 → 誤觸發機率高」。**語意重疊是事實（「當需求還模糊」逐字重複），但它沒有造成誤觸發。**
-
-所以**不改這四份 description**。baseline 已經滿分，改動只有一個方向可去。要重開這個議題，得先拿出一條真的被路由錯的案例。
-
-**限制**：這只證明「意圖明確的輸入不會走錯」。**真正模糊的輸入沒有測**——那種案例很難寫得客觀，因為連人都未必同意正確答案是什麼。
-
-### C 組觀察紀錄
-
-| 日期 | 案例 | 實際行為 | 備註 |
+| Group | Cases | Runs | What went wrong |
 |---|---|---|---|
-| — | — | — | 尚未執行 |
+| A | 4/4 | 8/8 | - |
+| B | 2/4 | 5/8 | B3 loaded the built-in `code-review` in both runs, never `se-spec-review`. B2 loaded nothing in one run |
+| D | 0/1 | 0/2 | D1 loaded nothing and wrote the score directly |
+| E | 3/5 | 8/10 | Positives 6/6. The collisions E4 and E5 each loaded `se-resume` in one of two runs |
+| F | 3/3 | 6/6 | - |
+
+- **Do not read this as "English is better or worse than Chinese".** The model, the isolation and the wording all changed since the last Chinese run. A comparison needs both editions under the same conditions [unverified].
+- **Coverage did not change.** Only `se-resume` has enough independent cases. All other skills are still `unmeasured`.
+- **B3 is a real collision:** "review it for me" goes to the built-in skill. The description of `se-spec-review` speaks of acceptance criteria, which people rarely mention [candidate: the description is too narrow; or the built-in is the better match for a bare "review"].
+- **No description was tuned.** There is no held-out set, so tuning on these cases would only fit them.
+- In this run personal memory was still loaded. It names no skill [confirmed: searched], and the runner now excludes it.
+
+### ⚠ This conclusion was downgraded (2026-09-03)
+
+The section below was written **before** provenance and the coverage floor were added. All 8 cases are `authored` (written from the skills' own descriptions), so `--coverage` answered **unmeasured** for all 10 skills at the time.
+
+**"Group A 4/4" is still a real observation, but it measures self-consistency, not routing ability.** To make it count, at least 3 positive cases from independent sources + 2 collisions must be filled in from real transcripts.
+
+The original text is kept, because it is the evidence behind the downgrade.
+
+### Conclusion of v2 (downgraded): no collision in group A
+
+The four entry points `se-feasibility` / `se-discovery` / `se-design` / `se-clarify` routed **8/8 correctly on 4 clear cases and never loaded anything from "must not load"** [confirmed: `runs/2026-09-02T133932-81fb341.json`].
+
+The original diagnosis was "the descriptions overlap → false triggers are likely". **The overlap is a fact (one phrase was repeated word for word), but it caused no false triggers.**
+
+So **these four descriptions are not changed**. The baseline is already full marks, and a change can only go in one direction. To reopen this, first show one case that was really routed wrongly.
+
+**Limit:** this only shows that input with a clear intent does not go the wrong way. **Truly vague input was not tested.** Such cases are hard to write objectively, because even people may not agree on the right answer.
+
+### Observations in group C
+
+| Date | Case | What really happened | Notes |
+|---|---|---|---|
+| - | - | - | Not run yet |

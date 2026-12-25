@@ -1,38 +1,38 @@
-# 驗證面對照
+# Verification Surfaces
 
-Phase 4 說「驗證必須碰到交付物本身」，Phase 6 說「有可操作介面的，實際開起來走一次」。這份表回答**那句話在各種交付物上具體長什麼樣**。
+Phase 4 says "verification must touch the deliverable itself", and Phase 6 says "if there is an interface to operate, actually open it". This page answers **what that looks like for each kind of deliverable**.
 
-## 對照表
+## Reference table
 
-| 交付物 | 碰到它 | 不算碰到 |
+| Deliverable | Touching it | Not touching it |
 |---|---|---|
-| Web 介面 | 開瀏覽器走一次主要流程；要自動化用 Playwright | 讀 component 原始碼、跑 render 測試 |
-| Mobile | 真的跑 Simulator／實機；要自動化用 Maestro 之類的 UI driver | 只跑單元測試、只看 build 成功 |
-| HTTP API | 真的送 request，讀狀態碼與 body | 讀 handler 原始碼、只跑 mock 掉傳輸層的測試 |
-| CLI | 真的執行，讀 stdout／stderr 與**退出碼** | 讀 argparse 定義 |
-| 資料庫變更 | 真的跑一次 migrate，再跑一次 rollback | 讀 migration 檔說「看起來對」 |
-| 排程／背景工作 | 觸發一次，讀它實際寫出的副作用 | 確認函式有被註冊 |
-| 函式庫／純邏輯 | 跑測試，而且確認**那個測試會為這個行為變紅** | 測試通過但拿掉實作也會過（見 `se-spec-review` 完整做法 的 Test That Cannot Fail） |
+| Web interface | Open a browser and walk through the main flow; use Playwright to automate | Reading component source, running render tests |
+| Mobile | Really run it in a simulator or on a device; use a UI driver such as Maestro to automate | Running only unit tests, seeing only that the build succeeded |
+| HTTP API | Really send a request and read the status code and body | Reading handler source, running only tests that mock the transport |
+| CLI | Really run it and read stdout, stderr and the **exit code** | Reading the argparse definition |
+| Database change | Really run the migration, then run the rollback | Reading the migration file and saying "looks right" |
+| Scheduled or background job | Trigger it once and read the side effects it wrote | Confirming the function is registered |
+| Library or pure logic | Run the tests, and confirm **a test goes red for this behaviour** | Tests that still pass with the implementation removed (see "Test That Cannot Fail" in `se-quality-review`) |
 
-**單元測試是證據，不是驗收。** 它證明某段邏輯成立，不證明使用者拿得到那個結果。兩者都要，順序是先驗收再看測試。
+**A unit test is evidence, not acceptance.** It proves a piece of logic holds. It does not prove the user gets the result. You need both: acceptance first, then the tests.
 
-## 留證
+## Keeping evidence
 
-驗收的產出要能被**第二個人重新確認**，所以留下來的東西要是別人不用重跑就看得懂的：
+The result of acceptance must be **re-checkable by a second person**, so leave something others can understand without rerunning it:
 
-| 交付物 | 留什麼 |
+| Deliverable | Keep |
 |---|---|
-| 有畫面的 | screenshot（含關鍵狀態，不只 happy path 的最後一張） |
-| 有流程的 | trace／錄影，或逐步的指令與輸出 |
-| 純指令的 | 完整指令 ＋ 輸出 ＋ 退出碼 |
+| Something visible | Screenshots, including key states and not only the last happy-path screen |
+| A process | A trace or recording, or step-by-step commands and output |
+| Commands only | The full command, its output and its exit code |
 
-寫進派發紀錄或 PROCESS_SPEC 的「執行紀錄」，配 `rules/evidence-grades.md` 的等級：
+Write it in the dispatch record or the execution log of PROCESS_SPEC, with a grade from `rules/evidence-grades.md`:
 
-- **實際跑過、輸出貼在這裡** → `【已確認】`
-- **這個介面照理說會通** → `【未驗證】`，而且**不得計入 PASS**
+- **Actually run, output pasted here:** `[confirmed]`
+- **This interface should work in theory:** `[unverified]`, and it **may not count toward PASS**
 
-## 做不到的時候
+## When you cannot
 
-環境起不來、缺憑證、沒有裝置——**直說做不到，不宣稱通過**（Phase 6 已規定）。
+The environment will not start, credentials are missing, there is no device: **say you cannot, and do not claim a pass** (Phase 6 already requires this).
 
-回報格式：實際阻擋是什麼、目前拿得到的最強證據是什麼、以及**這個 Process 的狀態是 `BLOCKED` 而不是 `PASS`**。用一個較弱的替代驗證換一個綠燈，是把 gate 換成裝飾。
+Report what the actual blocker is, the strongest evidence you have now, and that **this Process is `BLOCKED`, not `PASS`**. Trading a weaker check for a green light turns a gate into decoration.

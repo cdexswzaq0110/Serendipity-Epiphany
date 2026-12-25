@@ -1,7 +1,7 @@
-# 本機專屬設定（可能含路徑、權限例外、實驗性 hook）
+# Local-only settings (may contain paths, permission exceptions, experimental hooks)
 .claude/settings.local.json
 
-# 領悟帳本的本機草稿（正式 Lesson 要 commit）
+# Local lesson drafts (finished lessons are committed)
 docs/lessons/*.draft.md
 
 # OS
@@ -9,13 +9,13 @@ docs/lessons/*.draft.md
 Thumbs.db
 desktop.ini
 
-# 編輯器
+# Editors
 .vscode/
 .idea/
 *.swp
 *~
 
-# 執行時垃圾
+# Runtime leftovers
 *.stackdump
 __pycache__/
 *.pyc

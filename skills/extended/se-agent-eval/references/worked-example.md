@@ -1,33 +1,33 @@
-# 實例：Agora 的評估集（2026-11-30）
+# Worked Example: Agora's Evaluation Set (2026-11-30)
 
-來源：<https://github.com/cdexswzaq0110/Agora/tree/main/eval>。這裡只摘結構與量到的東西，細節以那份為準。
+Source: <https://github.com/cdexswzaq0110/Agora/tree/main/eval>. This page only summarizes the structure and what was measured. The repository is authoritative for details.
 
-## 題目
+## Tasks
 
-12 題，全部 Python 標準函式庫：4 個修 bug（分頁、RAG 切塊、LLM 重試、中英分詞）、6 個功能（BM25、不靠框架的 LLM 分類、評估指標、TTL 快取、CSV 匯出、限流）、2 個專案（知識庫問答、工單分流）。
+There are 12 tasks, all using only the Python standard library: 4 bug fixes (pagination, RAG chunking, LLM retry, mixed Chinese and English tokenization), 6 features (BM25, LLM classification without a framework, evaluation metrics, TTL cache, CSV export, rate limiting) and 2 projects (knowledge base Q&A, ticket routing).
 
 ```text
 tasks/<id>/
-  task.json     id、size、kind、time_limit_min（停止條件）、verify（給 agent 的驗證指令）
-  request.md    要求：原封不動交給每一組，介面（檔名、函式、輸入輸出）寫清楚
-  repo/         環境：起始程式，執行時複製到系統暫存資料夾、git init 一個 commit
-  solution/     參考解：證明題目可解
-  hidden/       評分器：test_hidden_<id>.py，agent 看不到
+  task.json     id, size, kind, time_limit_min (stop condition), verify (check command given to the agent)
+  request.md    The request: given unchanged to every group, with interfaces spelled out (file names, functions, input and output)
+  repo/         The environment: starting code, copied to a system temp folder at run time and committed once with git init
+  solution/     The reference solution: proves the task can be solved
+  hidden/       The grader: test_hidden_<id>.py, invisible to the agent
 ```
 
-## 組別
+## Groups
 
-| 組別 | 做法 | 用途 |
+| Group | Method | Purpose |
 |---|---|---|
-| `claude` | 直接 `claude -p`（可編輯、可跑 pytest） | 基準線 |
-| `fast` | Agora 小修改 | 受測 |
-| `deliver` | Agora 完整流程（全自動） | 受測 |
-| `oracle` | 套參考解 | 評分器上限，必須 100% |
-| `nop` | 不改 | 評分器下限，必須 0% |
+| `claude` | `claude -p` directly (may edit and run pytest) | Baseline |
+| `fast` | Agora small-change mode | Under test |
+| `deliver` | Agora full workflow (fully automatic) | Under test |
+| `oracle` | Applies the reference solution | Grader's upper bound, must be 100% |
+| `nop` | Changes nothing | Grader's lower bound, must be 0% |
 
-## 量到的事
+## What was measured
 
-- **自檢抓到題目本身的錯**：寫題時算錯了一個期望值（拒答正確率寫成 0.5，實際是 4/6），參考解跑隱藏測試時立刻失敗。評分器先被量，這條才成立。
-- **「自稱完成卻失敗」真的會發生**：示範模式下，BM25 那題的兩組都只跑了原本就會過的可見測試就宣稱完成，隱藏測試全部失敗。
-- **真實試跑（n＝1 題）**：分頁題兩組都通過；直接用 Claude Code 18 秒、1 次呼叫，Agora 小修改 100 秒、2 次呼叫、輸入 tokens 約 2.6 倍。n＝1 不能下結論——它證明的是流程在真模型上跑得通、量得到。
-- **環境會讓整輪白跑**：第一次試跑 6 次全部 agent_error，原因是 CLI 登入過期，以及從 agent session 裡啟動的子程序繼承了宿主的環境變數（見 L0018、`se-preflight`）。執行器後來改成開跑前先探測登入、啟動子程序時清掉宿主變數。
+- **The self-check caught a mistake in a task.** One expected value was calculated wrongly (refusal accuracy written as 0.5 when it is 4/6). The reference solution failed the hidden test at once. This only works because the grader is measured first.
+- **"Claimed done but failed" really happens.** In demo mode on the BM25 task, both groups ran only the visible tests, which passed from the start, and claimed completion. Every hidden test failed.
+- **Real trial run (n = 1 task).** Both groups passed the pagination task. Claude Code alone took 18 seconds and 1 call. Agora small-change mode took 100 seconds, 2 calls and about 2.6 times the input tokens. Nothing can be concluded from n = 1. It shows only that the process runs on a real model and can be measured.
+- **The environment can waste a whole round.** All 6 runs of the first trial returned agent_error. The CLI login had expired, and child processes started from inside an agent session had inherited the host's environment variables (see L0018 and `se-preflight`). The runner now checks the login before starting and clears host variables when launching child processes.

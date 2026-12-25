@@ -2,7 +2,7 @@ import os, sys
 try:
     from hooklib import command, git, is_git_cmd, mode_result, run_gate
 except Exception as error:
-    print(f"[guard-branch] 無法載入 hooklib（{error}），無法確認分支。", file=sys.stderr)
+    print(f"[guard-branch] cannot load hooklib ({error}), so the branch cannot be checked.", file=sys.stderr)
     raise SystemExit(2 if os.environ.get("SE_GUARD_BRANCH_MODE", "warn") == "block" else 1)
 
 MODE_ENV = "SE_GUARD_BRANCH_MODE"
@@ -19,7 +19,7 @@ def gate(payload, root):
     if branch not in {"main", "master"}:
         return 0
     mode = os.environ.get(MODE_ENV, DEFAULT_MODE)
-    print(f"[guard-branch] 目前在受保護分支 '{branch}'，不可直接修改工作樹。\n\n先開分支再繼續：\n  git checkout -b feature/<task-name>\n\n（rules/git-workflow.md 鐵律；目前模式 {mode}）", file=sys.stderr)
+    print(f"[guard-branch] You are on the protected branch '{branch}'. Do not edit the working tree here.\n\nCreate a branch, then continue:\n  git checkout -b feature/<task-name>\n\n(iron rule in rules/git-workflow.md; current mode: {mode})", file=sys.stderr)
     return mode_result(mode)
 
 if __name__ == "__main__":

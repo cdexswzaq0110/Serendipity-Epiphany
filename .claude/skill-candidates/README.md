@@ -1,43 +1,41 @@
-# 候選 Skill
+# Candidate Skills
 
-**這裡的東西 Claude Code 不會自動載入。** 刻意放在 `skills/` 之外。
+**Claude Code does not load anything here automatically.** It is kept outside `skills/` on purpose.
 
-## 為什麼要有這一層
+## Why this layer exists
 
-`se-acquire` 在處理一個**沒有任何 skill 覆蓋**的任務時，會把做法記下來成為候選 skill。
-那是學習新技能的第一步——但只是第一步。
+When `se-acquire` handles a task that **no skill covers**, it writes down the method as a candidate skill. That is the first step in learning a new skill, but only the first.
 
-一個剛從單次經驗寫出來的做法，還沒被驗證過。它如果直接放進 `skills/`，就會在沒人察覺的
-情況下開始影響路由：description 寫得夠像，模型就會在不相關的任務裡載入它。
+A method written from a single experience has not been verified. If it went straight into `skills/`, it would start to affect routing without anyone noticing: if its description looks similar enough, the model loads it for unrelated tasks.
 
-那正是「自動生成 skill 但沒有驗證閉環」——一份外部的自進化專案分級把這條路判成**半成品**。
+That is exactly "generate skills automatically without a verification loop", which one external classification of self-improving projects rates as **half-finished**.
 
-## 怎麼升級成正式 skill
+## How to promote it to a real skill
 
 ```bash
-python .claude/tools/promote_skill.py --list              # 看所有候選的狀態
-python .claude/tools/promote_skill.py <名稱> --dry-run    # 只檢查
-python .claude/tools/promote_skill.py <名稱>              # 檢查並升級
+python .claude/tools/promote_skill.py --list              # status of every candidate
+python .claude/tools/promote_skill.py <name> --dry-run    # check only
+python .claude/tools/promote_skill.py <name>              # check and promote
 ```
 
-四道閘，對應 `se-epiphany` 的 GEP 四關：
+Four gates, matching the four GEP gates in `se-epiphany`:
 
-| 閘 | 要求 |
+| Gate | Requires |
 |---|---|
-| SCAN | `SKILL.md` 存在，`name` 與目錄一致，`description` 寫得出觸發條件 |
-| VALIDATE | frontmatter 的 `validated` 有值——這套做法**實際用過且成功**，寫得出在哪一次 |
-| MUTATE | `evals/trigger-cases.md` 至少 **3 條獨立來源**正例。照 description 寫的案例不算 |
-| SOLIDIFY | 名稱不與既有 skill 衝突 |
+| SCAN | `SKILL.md` exists, `name` matches the directory, and `description` states when to trigger |
+| VALIDATE | `validated` in the frontmatter has a value: the method was **really used and worked**, and you can say on which occasion |
+| MUTATE | At least **3 positive cases from independent sources** in `evals/trigger-cases.md`. Cases written from the description do not count |
+| SOLIDIFY | The name does not collide with an existing skill |
 
-四道全過才搬進 `skills/` 並寫入 `INDEX.md`。之後 `git commit` 時 `check_router.py` 會再驗一次。
+Only when all four pass is it moved into the skills and added to `INDEX.md`. `check_router.py` verifies it once more at `git commit`.
 
-## 候選的格式
+## Format of a candidate
 
 ```text
-skill-candidates/<名稱>/
-├── SKILL.md                 # 跟正式 skill 同格式，frontmatter 多一個 validated
-└── evals/trigger-cases.md   # | # | 使用者說的話 | 來源 |
+skill-candidates/<name>/
+├── SKILL.md                 # same format as a real skill, plus validated in the frontmatter
+└── evals/trigger-cases.md   # | # | What the user said | Source |
 ```
 
-`validated` 的寫法：`2026-09-22 在 <專案> 用這套做法完成了 <什麼>，結果 <可驗證的產出>`。
-寫不出來就代表還沒真的用過。
+How to write `validated`: `2026-09-22 used this method in <project> to finish <what>, with <verifiable output> as the result`.
+If you cannot write it, the method has not really been used yet.

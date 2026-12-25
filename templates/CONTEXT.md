@@ -1,29 +1,29 @@
-# <專案名> 共享語言
+# <Project name> Shared Language
 
-> 這份檔是這個專案的**共享記憶體區段**。人與 Agent 讀同一份定義。
-> 維護方式見 `.claude/skills/extended/se-context-language`。
-> **不要一次寫完。** 詞彙在命名衝突、解釋超過兩句、歧義被戳破時才長出來。
+> This file is the project's **shared memory segment**. People and agents read the same definitions.
+> For how to maintain it, see `.claude/skills/se-context-language`.
+> **Do not write it all at once.** Terms are added when names collide, when an explanation takes more than two sentences, or when an ambiguity is exposed.
 
 ## Language
 
-**<詞>**：
-<一句話定義。用領域語言，不用實作細節。>
-_避免_：<被這個詞取代掉的舊叫法>
+**<Term>**:
+<A one-sentence definition, in the language of the domain and without implementation details.>
+_Avoid_: <the older name this term replaces>
 
-**<詞>**：
-<定義>
-_避免_：<舊叫法>
+**<Term>**:
+<Definition>
+_Avoid_: <older name>
 
 ## Relationships
 
-- 一個 **<A>** 持有多個 **<B>**
-- 一個 **<B>** 一次只帶一個 **<C>**
-- **<D>** 是一種 **<B>**（附加了 <條件>）
+- One **<A>** holds many **<B>**
+- One **<B>** carries only one **<C>** at a time
+- **<D>** is a kind of **<B>** (with the extra condition <condition>)
 
 ## Flagged ambiguities
 
-- 「<某詞>」曾同時指 <意思一> 與 <意思二> —— 已解決：<裁決結果>
+- "<term>" used to mean both <meaning one> and <meaning two>. Resolved: <the ruling>
 
 ## Out of scope
 
-- <刻意不定義的詞，以及為什麼>
+- <A term deliberately left undefined, and why>
