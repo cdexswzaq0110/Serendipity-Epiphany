@@ -1,49 +1,49 @@
-# 常駐規則：「平行 = 把多個派發放進同一則訊息」
+# Always-On Rule: "Parallel Means Several Dispatches in One Message"
 
-- **提案日期**：2026-09-02
-- **拒絕日期**：2026-09-02
-- **狀態**：已拒絕（實測後撤回）
+- **Proposed**: 2026-09-02
+- **Rejected**: 2026-09-02
+- **Status**: rejected (withdrawn after measurement)
 
-## 概念
+## Concept
 
-`EXECUTION_MODEL.md` 與 `rules/dispatch.md` 第 3 條都要求「能平行就全部立即派發，用滿平台並行數」，但**沒有任何一處說明並行的機制是什麼**。
+`EXECUTION_MODEL.md` and rule 3 in `rules/dispatch.md` both ask to "dispatch everything that can run in parallel at once, using all available parallelism", but **nothing says what the mechanism for parallelism is**.
 
-提案：在 `dispatch.md` 第 3 條補一句——平行的機制是把多個派發放進同一則訊息，分次送出就是序列化。並在 `se-two-axis-review` Phase 3 拿掉「並行數不足時依序派」這個沒有條件的免死金牌。
+The proposal: add one sentence to rule 3 in `dispatch.md`, saying that parallelism means putting several dispatches in the same message and that sending them separately is serialization. Also remove the unconditional escape "dispatch one after another when parallelism is insufficient" from Phase 3 of `se-two-axis-review`.
 
-提案的觸發事件：實測雙軸 review 時，觀察到 `thread-reviewer-spec` 與 `thread-reviewer-standards` 被派在**不同的 assistant 訊息**裡，判定為違反「用滿並行數」。
+What triggered it: in a measured two-axis review, `thread-reviewer-spec` and `thread-reviewer-standards` were sent in **different assistant messages**, which was judged a violation of "use all available parallelism".
 
-## 為什麼拒絕
+## Why it was rejected
 
-**兩個獨立的理由，任何一個都足以拒絕。**
+**Two independent reasons, and either would be enough.**
 
-### 一、當初的觀測值量不到那件事
+### 1. The original observation could not measure it
 
-headless `claude -p` 跨三次執行、99 則 assistant 訊息，**每一則都只含 1 個工具呼叫**，最大批次永遠是 1——不只 `Task`，`Read`／`Grep`／`Bash` 全部一樣【已確認：`docs/eval/run_eval.py --parse-only` 對三份 transcript 的 `max_batch`】。
+In headless `claude -p`, across three runs and 99 assistant messages, **every message contained exactly 1 tool call**. The largest batch was always 1, not only for `Task` but for `Read`, `Grep` and `Bash` too [confirmed: `max_batch` from `docs/eval/run_eval.py --parse-only` on three transcripts].
 
-那個環境根本不批次任何工具呼叫。「沒有並行」這個觀測值裡，被測系統的貢獻是零。
+That environment does not batch any tool calls. The system under test contributed nothing to the observation "no parallelism".
 
-而且改完之後重測，行為**完全沒變**【已確認】——這是規則無效的直接證據，早於後來的儀器自檢發現。
+After the change, a new measurement showed **no difference in behaviour at all** [confirmed]. That is direct evidence that the rule had no effect, found even before the instrument check.
 
-### 二、不加規則也會發生
+### 2. It happens without the rule
 
-2026-09-02，在**已經撤回全部三個改動**的 working tree 上（`dispatch.md` 回到原狀），互動 session 一次從同一則訊息送出兩個 `Task` 呼叫，兩個 reviewer thread 同時啟動【已確認：本次對話即為實例】。
+On 2026-09-02, on a working tree where **all three changes had already been withdrawn** (`dispatch.md` was back to its original form), an interactive session sent two `Task` calls in the same message, and both reviewer threads started at the same time [confirmed: that conversation is the instance].
 
-**沒有那條規則，行為照樣正確。** 依 `ABLATION.md` 的判準，一條加了不改變行為的常駐文字，只是每輪都在花 token。
+**The behaviour is right without the rule.** By the test in `ABLATION.md`, always-on text that changes no behaviour only costs tokens every turn.
 
-### 附帶：拿掉免死金牌會讓文件說謊
+### Also: removing the escape would make the document lie
 
-`se-two-axis-review` Phase 3 的「並行數不足時依序派」，在 headless 環境下**是準確的描述**。刪掉它，文件就會要求一件那個環境做不到的事。
+"Dispatch one after another when parallelism is insufficient" in Phase 3 of `se-two-axis-review` is an **accurate description** of a headless environment. Without it, the document would demand something that environment cannot do.
 
-## 先例
+## Precedent
 
-同一輪裡的 `docs/lessons/0003` 第 4 個坑記錄了完整過程：一份「執行模型缺陷」報告、三個檔案的改動，全部建立在一個量不到的量測上。
+Pitfall 4 in `docs/lessons/0003`, from the same round, records the whole story: a report of a "defect in the execution model" and changes to three files, all resting on a measurement that could not measure it.
 
-## 什麼情況下該重新考慮
+## When to reconsider
 
-三個條件**同時**成立才重新提案：
+Only when all three hold **at the same time**:
 
-1. headless CLI（或屆時的量測環境）支援單則訊息批次多個工具呼叫——否則一樣量不到；
-2. 在那個能量測的環境裡，觀察到**該平行卻序列**的實例；
-3. 該實例**反覆出現**，不是單次。
+1. The headless CLI (or whatever measurement environment exists then) supports several tool calls in one message. Otherwise it still cannot be measured.
+2. In an environment that can measure it, there is an instance where work **should have run in parallel but was serialized**.
+3. The instance **keeps occurring** and was not a single event.
 
-第 2 條沒有具體實例之前，這是永久拒絕。
+Until there is a concrete instance of the second, the rejection is permanent.

@@ -1,6 +1,7 @@
-"""斷點記錄器（預寫日誌）：工具呼叫後記下工作樹指紋、記下回合有沒有正常結束，有斷點時印出續跑簡報。
-邏輯在 tools/checkpoint.py，程序在 se-resume。這支是記錄器不是閘：任何失敗都 exit 0；
-失敗寫進 .git/serendipity/error.log，由續跑簡報提示（docs/lessons/0002）。
+"""Checkpoint recorder (a write-ahead log): after a tool call it records the working tree fingerprint and whether
+the turn ended normally, and prints a resume briefing when there is a checkpoint.
+The logic is in tools/checkpoint.py and the procedure in se-resume. This is a recorder, not a gate: any failure
+exits 0 and is written to .git/serendipity/error.log, which the briefing points out (docs/lessons/0002).
 """
 import os, subprocess, sys
 from pathlib import Path

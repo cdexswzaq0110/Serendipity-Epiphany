@@ -1,111 +1,111 @@
 ---
 name: se-design
-description: 從模糊需求走到可派發的垂直切片——探索意圖、確認接縫、縱切成片，全程不中斷。同時提供深模組的設計詞彙（module、interface、depth、seam、adapter、leverage、locality）與接縫選擇規則。當需求還模糊要先探索、要規劃一個功能怎麼做、要決定測試接縫放哪、或要判斷一個抽象值不值得存在時使用。
+description: Goes from a vague requirement to vertical slices ready to assign, without interruption, by exploring the intent, confirming the seams and cutting the slices. Also provides a vocabulary for deep modules (module, interface, depth, seam, adapter, leverage, locality) and rules for choosing seams. Use when a requirement is still vague and needs exploring, when planning how to build a feature, when deciding where the test seams go, or when judging whether an abstraction deserves to exist.
 metadata:
   tier: extended
 ---
 
-# Design — 探索到切片
+# Design: From Exploration to Slices
 
-**這條路不能中斷。** 探索 → 定接縫 → 切片，三步互為前提。中途 compact，後面每一片都會建立在摘要過的推導上。逼近 ~120k 就寫進計畫檔、開新 Process。
-
----
-
-## Phase 1 — 探索意圖
-
-不是「他要什麼功能」，是「**做完長什麼樣**」。
-
-1. **先讀，再問。** 既有程式碼、測試、`CONTEXT.md`、相關 ADR。能自己查的事實自己查。
-2. 講不清楚 → 載入 `se-clarify` 設計樹模式。
-3. 不確定值不值得做 → 載入 `se-feasibility`。
-4. 太大到連要問什麼都不確定 → 停下來，交棒 `se-discovery`。
-
-**Phase 1 的產出是一句話**：做完之後，使用者能觀察到什麼變化。寫不出這句話就不要往下走。
+**Do not interrupt this path.** Explore, set the seams, slice: each step is the premise of the next. If the context is compacted halfway, every later slice rests on summarized reasoning. When you approach about 120k tokens, write the state into a plan file and start a new session.
 
 ---
 
-## Phase 2 — 定接縫
+## Phase 1: Explore the intent
 
-**這一步最常被跳過，而它決定後面順不順。**
+The question is not "what feature do they want?" but "**what does it look like when it is done?**".
 
-### 詞彙（用詞要精確，換詞就把歧義換回來了）
+1. **Read first, ask later.** Existing code, tests, `CONTEXT.md`, related ADRs. Look up any fact you can find yourself.
+2. If it cannot be stated clearly, use the decision tree mode of `se-clarify`.
+3. If it is unclear whether it is worth doing, use `se-feasibility`.
+4. If it is so large that you do not even know what to ask, stop and hand over to `se-discovery`.
 
-| 詞 | 意思 | 避免 |
+**Phase 1 produces one sentence:** what change the user can observe once it is done. If you cannot write that sentence, do not continue.
+
+---
+
+## Phase 2: Set the seams
+
+**This step is skipped most often, and it decides how smoothly everything after it goes.**
+
+### Vocabulary (be precise; a different word brings the ambiguity back)
+
+| Term | Meaning | Avoid |
 |---|---|---|
-| **Module** | 任何有介面與實作的東西。刻意不綁尺度：函式、class、package、跨層切片都算 | unit、component、service |
-| **Interface** | 呼叫者為了正確使用它必須知道的**全部**——型別簽章，也包含不變式、順序約束、錯誤模式、必要設定、效能特性 | API、signature（太窄，只到型別層） |
-| **Depth** | 介面上的槓桿——呼叫者或測試每學一單位介面，能操作到多少行為 | |
-| **Seam** | 可以在不編輯該處的情況下改變行為的地方；模組介面**所在的位置**。放哪是獨立的決定，與後面放什麼分開 | boundary（與 DDD 的 bounded context 撞名） |
-| **Adapter** | 在接縫上滿足介面的具體物。描述**角色**（填哪個槽），不描述內容 | |
-| **Leverage** | 深度給呼叫者的：每學一單位介面得到更多能力 | |
-| **Locality** | 深度給維護者的：改動、bug、知識、驗證集中在一處 | |
+| **Module** | Anything with an interface and an implementation. Deliberately not tied to scale: a function, class, package or cross-layer slice all count | unit, component, service |
+| **Interface** | **Everything** a caller must know to use it correctly: type signatures, but also invariants, ordering constraints, error modes, required configuration and performance characteristics | API, signature (too narrow; they reach only the type level) |
+| **Depth** | Leverage at the interface: how much behaviour a caller or test can drive per unit of interface learned | |
+| **Seam** | A place where behaviour can change without editing that place; **where** a module's interface sits. Where to put it is a separate decision from what goes behind it | boundary (clashes with DDD's bounded context) |
+| **Adapter** | A concrete thing that satisfies an interface at a seam. The word describes its **role** (which slot it fills), not its content | |
+| **Leverage** | What depth gives callers: more capability per unit of interface learned | |
+| **Locality** | What depth gives maintainers: changes, bugs, knowledge and verification gathered in one place | |
 
-**深** = 小介面、大實作。**淺** = 介面複雜度接近實作。淺是要避免的那個。
+**Deep** means a small interface over a large implementation. **Shallow** means the interface is nearly as complex as the implementation. Shallow is what you avoid.
 
-### 三條原則
+### Three principles
 
-**深度是介面的性質，不是實作的性質。** 一個深模組內部可以由許多小而可換的零件組成——它們只是不屬於它的介面。
+**Depth is a property of the interface, not the implementation.** A deep module may be built from many small replaceable parts. They are just not part of its interface.
 
-**刪除測試。** 想像把這個模組刪掉：複雜度消失了 → 它是 pass-through；複雜度在 N 個呼叫者身上重新出現 → 它在賺錢。
+**The deletion test.** Imagine deleting this module. If the complexity disappears, it was a pass-through. If the complexity reappears in N callers, it is earning its place.
 
-**一個 adapter 是假接縫，兩個才是真的。** 沒有東西真的在跨它變化就不要開——單一實作的接縫是投機的通用性穿了架構的外衣。
+**One adapter is a fake seam. Two make a real one.** If nothing actually varies across it, do not open one. A seam with a single implementation is speculative generality dressed as architecture.
 
-### 接縫選擇（四條，依序）
+### Choosing a seam (four rules, in order)
 
-1. **沿用既有接縫**優於開新的。新接縫是新的介面表面，要學、要維護、要保持誠實。
-2. **用能觀測到該行為的最高接縫。** 在還看得見結果的最外層介面測試，每個測試的槓桿最大，也最耐重構。
-3. **越少越好，理想是一個。** 每個接縫既是可觀測點，也是可漂移點。
-4. 真的需要新接縫 → **提在你能提的最高點**，並說出什麼東西跨它變化。
+1. **Reuse an existing seam** before opening a new one. A new seam is new interface surface to learn, maintain and keep honest.
+2. **Use the highest seam at which the behaviour can be observed.** Testing at the outermost interface where the result is still visible gives each test the most leverage and survives refactoring best.
+3. **Fewer is better, and one is ideal.** Every seam is a place to observe and also a place to drift.
+4. If you really need a new seam, **put it as high as you can** and say what varies across it.
 
-### 為可測試性設計
+### Design for testability
 
-- **接受依賴，不要自己造。** `processOrder(order, gateway)` 可測；內部 `new StripeGateway()` 的不行。
-- **回傳結果，不要製造副作用。** `calculateDiscount(cart): Discount` 可測；`applyDiscount(cart): void` 不行。
-- **表面積要小。** 方法少 → 測試少；參數少 → setup 簡單。
+- **Accept dependencies; do not create them.** `processOrder(order, gateway)` can be tested. An internal `new StripeGateway()` cannot.
+- **Return results instead of causing side effects.** `calculateDiscount(cart): Discount` can be tested. `applyDiscount(cart): void` cannot.
+- **Keep the surface small.** Fewer methods mean fewer tests. Fewer parameters mean simpler setup.
 
-### **接縫必須先跟人確認，才能寫第一個測試**
+### **Confirm the seams with a person before writing the first test**
 
-測試的力氣只有在接縫先談好時才會落在關鍵路徑上。**沒確認的接縫產出的是沒人要的測試。**
-
----
-
-## Phase 3 — 切片
-
-**縱切，穿過所有層。** 不要橫切（先做完 schema 層再做 API 層）——橫切的每一層都不能獨立驗證。
-
-四判準（`se-scheduling` 也用同一組）：
-
-1. **完整** — 端到端可觀察的結果
-2. **可獨立驗證** — 有可重現的驗收條件
-3. **塞得進一個新 Process** — 從零 context 開始還做得完
-4. **接縫已定** — Phase 2 已確認
-
-### 爆炸半徑大的變更
-
-改共用型別、改公開介面、改 schema——**不要硬塞成一片**：
-
-```
-expand（新舊並存，加不刪） → migrate（分批搬呼叫端） → contract（刪舊的）
-```
-
-三個階段各自是一片，各自可獨立驗證、可獨立回滾。
-
-### prefactor 排最前
-
-要先整理才好動的部分，切成獨立的第一片，**不夾在功能片裡面**。夾進去會讓 review 分不出哪些改動是功能、哪些是整理。
+Testing effort lands on the critical path only when the seams were agreed first. **Unconfirmed seams produce tests nobody wants.**
 
 ---
 
-## 交棒
+## Phase 3: Slice
 
-Phase 3 完成 → 交給 `se-scheduling` 建 Ready Queue 與寫入鎖，然後每片開新 Process。
+**Cut vertically, through every layer.** Do not cut horizontally (all the schema first, then the API), because no horizontal layer can be verified on its own.
 
-**規劃 Process 不實作。** 這是 context 邊界，不是儀式。
+Four criteria, shared with `se-scheduling`:
 
-## 完成條件
+1. **Complete:** a result observable end to end.
+2. **Independently verifiable:** it has reproducible acceptance criteria.
+3. **Fits in a fresh session:** it can be finished starting from zero context.
+4. **Seams settled:** confirmed in Phase 2.
 
-- 「做完長什麼樣」有一句可觀察的描述。
-- 接縫已選定並**經人確認**，選擇理由可追溯到四條規則。
-- 切片全部通過四判準，`Depends on` 只含真依賴。
-- 爆炸半徑大的變更已拆成 expand／migrate／contract。
-- 本 Process 沒有開始實作。
+### Changes with a large blast radius
+
+Changing a shared type, public interface or schema? **Do not force it into one slice:**
+
+```
+expand (old and new coexist; add, do not remove) → migrate (move callers in batches) → contract (remove the old)
+```
+
+Each stage is a slice that can be verified and rolled back alone.
+
+### Prefactoring goes first
+
+If something must be tidied before the change is easy, make it a separate first slice. **Do not mix it into a feature slice,** or reviewers cannot tell which changes are the feature and which are tidying.
+
+---
+
+## Handover
+
+After Phase 3, hand over to `se-scheduling` to build the ready queue and write locks, then start a new session for each slice.
+
+**The planning session does not implement.** This is a context boundary, not a ritual.
+
+## Done when
+
+- "What it looks like when done" has one observable description.
+- The seams are chosen and **confirmed by a person**, and the reasons trace back to the four rules.
+- Every slice passes the four criteria, and `Depends on` contains only real dependencies.
+- Changes with a large blast radius are split into expand, migrate and contract.
+- This session did not start implementing.

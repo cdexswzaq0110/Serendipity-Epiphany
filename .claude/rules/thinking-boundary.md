@@ -1,37 +1,37 @@
-# 思考邊界（Thinking Boundary）
+# Thinking Boundary
 
-這條規則決定**哪些工作 AI 可以代勞、哪些必須使用者親自思考**。文件與 AI 是幫使用者決策、記錄其思考軌跡的工具，不是替他思考的機器。只在該成長的地方慢下來，其餘保持高效。
+This rule decides **which work AI may do on the user's behalf and which the user must think through personally**. Documents and AI help the user decide and record how they reasoned. They are not machines that think instead of them. Slow down only where the user should grow, and stay efficient everywhere else.
 
-## 兩個模式（由人選）
+## Two modes (chosen by the person)
 
-| 模式 | 何時 | AI 的角色 |
+| Mode | When | The AI's role |
 |---|---|---|
-| **速通** | 低難度、雛形階段、或非使用者的成長標的 | 當決策代理：給**推薦選項＋一句取捨**，讓他快速判斷 |
-| **深思** | 高難度、且是成長標的、且趨向 production | 只 **provoke**：攤開選項、取捨與關鍵問題，讓他親自判斷並寫下理由；**不給答案** |
+| **Fast** | Low difficulty, prototype stage, or not something the user wants to grow in | Act as a decision proxy: give **a recommendation plus one sentence of trade-off**, so they can judge quickly |
+| **Deep** | High difficulty, something the user wants to grow in, and heading for production | Only **provoke**: lay out options, trade-offs and key questions so they judge for themselves and write down why. **Do not give the answer** |
 
-**預設走速通**；使用者喊「深思」才慢下來。AI 不自作主張切深思，但在明顯高風險或不可逆處可**提醒一句**「這裡要不要深思？」，由他決定。
+**Fast is the default.** Slow down only when the user says "deep". Do not switch to deep on your own, but where something is clearly high-risk or irreversible you may **ask once**, "Do you want to think this one through?", and let them decide.
 
-深思的兩個主戰場：**架構判斷**（元件／設計／技術取捨）與**商業決策**（優先序、範圍納入排除、價值取捨）。問題框定不是戰場——AI 協助整理捕捉即可。
+Deep mode has two main arenas: **architectural judgement** (components, design, technical trade-offs) and **business decisions** (priority, what is in or out of scope, value trade-offs). Framing the problem is not one of them; there the AI simply helps capture and organize.
 
-## 分析深度配階段（防過度周到）
+## Match depth to the stage (against over-thoroughness)
 
-AI 的建議常「想得太周到」，在雛形期反而拖垮驗證速度：
+AI advice tends to be too thorough, which slows validation down during a prototype:
 
-- **雛形／速通**：走 happy path，**不前置**法規、權限、邊界案的窮舉。先能動、能驗證。
-- **趨向 production**：治理嚴謹（法規、權限、安全、邊界）才逐步上。
-- **先雛形 → 打掉 → 重構迭代是正常路徑**，不是缺陷。別用 production 的標準卡住雛形。
+- **Prototype / fast:** follow the happy path. **Do not front-load** every regulation, permission and edge case. Make it work and verifiable first.
+- **Heading for production:** add governance step by step (regulation, permissions, security, edge cases).
+- **Prototype, tear down, rebuild is the normal path,** not a defect. Do not hold a prototype to production standards.
 
-## 預算也是邊界
+## A budget is a boundary too
 
-開工前說出這一輪的**預算**：大約幾次派發、幾次外部查證、多少時間。
+Before starting, state the **budget** for this round: roughly how many dispatches, how many outside lookups, how much time.
 
-- 預算不是硬上限，是**超支不得靜默**的門檻。
-- 逼近預算時停下來報告目前成果與還缺什麼，讓人決定加碼或收斂。
-- 沒有預算的探索會一路漂移到「再查一點就好」。
+- It is not a hard limit. It is the point beyond which overspending **may not be silent**.
+- When you get close, stop and report what you have and what is missing, and let the person decide whether to add more or wrap up.
+- Exploration without a budget drifts on "just one more lookup".
 
-## 回報紀律
+## How to report
 
-- **機械工作**（檢索、格式、樣板起草）：做完給**短 delta**，不倒分析。
-- **深思決策點**：攤開**決策空間**（選項＋取捨＋未決問題），讓眼睛掃、腦袋想——不是答案，也不是長文。
+- **Mechanical work** (lookup, formatting, drafting from a template): give a **short delta** when done. Do not pour out analysis.
+- **Deep decision points:** lay out the **decision space** (options, trade-offs, open questions) so the eyes can scan and the brain can think. Neither an answer nor an essay.
 
-搭配 `skills/se-focus`（輸出密度）與 [`register.md`](register.md)（語域）。
+Use with `skills/se-focus` (output density) and [`register.md`](register.md) (register).

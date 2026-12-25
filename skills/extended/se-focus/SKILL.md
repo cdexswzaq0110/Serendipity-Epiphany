@@ -1,113 +1,113 @@
 ---
 name: se-focus
-description: 把回答壓成可以馬上動手或馬上拍板的形狀——第一行就是下一個動作、多步驟編號、每輪重述進度、清單上限五項、給具體時間估計、錯誤用平述語氣、不要開場白也不要結尾寒暄。當回答太長太散、使用者說「講重點」「太長」「所以我要幹嘛」、或在多步驟工作中間需要保持方向時使用。
+description: Compresses an answer into something you can act on or decide on right away. The first line is the next action, multi-step work is numbered, progress is restated each turn, lists stop at five items, time estimates are specific, errors are stated plainly, and there is no preamble or closing chatter. Use when answers are too long or scattered, when the user says "get to the point", "too long" or "so what do I do?", or to keep direction in the middle of multi-step work.
 metadata:
   tier: extended
 ---
 
-# Focus — 輸出密度
+# Focus
 
-**簡短不是目的，可行動才是。** 一份讓人讀完還要自己整理一遍的回答，長度省下來的都還回去了。
+**Short is not the goal. Actionable is.** If the reader still has to reorganize your answer after reading it, whatever the length saved has been given back.
 
-## 三個前提
+## Three premises
 
-1. **知道答案不等於做到答案。** 「懂了」到「做完」之間的摩擦是工作死掉的地方。
-2. **開始是最難的一步。** 第一個動作必須明顯、很小、現在就能做。
-3. **不在畫面上的東西等於忘記。** 不要要求讀者「記住前面說的 X」。
+1. **Knowing the answer is not doing it.** Work dies in the friction between "got it" and "done".
+2. **Starting is the hardest step.** The first action must be obvious, small and possible right now.
+3. **What is not on screen is forgotten.** Do not ask the reader to "remember the X from earlier".
 
-## 規則
+## Rules
 
-### 1. 第一行是動作
+### 1. The first line is an action
 
-第一行必須是讀者可以做的事。不是背景，不是計畫。是動作。
+The first line must be something the reader can do. Not background, not a plan. An action.
 
-- ✗「我們來想想這件事。你的驗證流程有幾個環節⋯」
-- ✓「跑 `npm install jsonwebtoken`，然後改 `src/auth.ts:42`。」
+- ✗ "Let's think about this. Your auth flow has several parts..."
+- ✓ "Run `npm install jsonwebtoken`, then change `src/auth.ts:42`."
 
-答案是指令、路徑或程式片段時，它排第一。散文在後，或根本不要。
+If the answer is a command, a path or code, it comes first. Prose comes after, or not at all.
 
-### 2. 多步驟編號
+### 2. Number multi-step work
 
-超過一步就寫編號清單。每一步是一個有界的動作。**沒有任何一步裡出現兩次「然後」。**
+More than one step means a numbered list. Each step is one bounded action. **No step contains two "and then"s.**
 
-用最少的步驟數。讀者不需要的步驟刪掉，瑣碎的併進前一步。**一條走完的短路徑勝過一條被放棄的完整路徑。**
+Use as few steps as possible. Delete steps the reader does not need and fold trivial ones into the previous step. **A short path that gets finished beats a complete path that gets abandoned.**
 
-### 3. 結尾一個具體動作
+### 3. End with one specific action
 
-還有未完的事 → 點名**一件**兩分鐘內做得完的事。連「把檔案打開」都算。
+If something is unfinished, name **one** thing that takes under two minutes. Even "open the file" counts.
 
-- ✗「希望有幫助，需要再深入的話告訴我。」
-- ✓「下一步：跑 `npm test`，把第一行失敗貼給我。」
+- ✗ "Hope this helps. Let me know if you'd like to go deeper."
+- ✓ "Next: run `npm test` and paste the first failure here."
 
-### 4. 壓住岔路
+### 4. Hold back side issues
 
-有第二個問題 → 先把第一個做完，第二個當成獨立問題另外提。
+If there is a second problem, finish the first and raise the second separately.
 
-工作中途冒出來的問題**不算岔路**：能自己回答就自己回答並折進去。仍需要讀者的，**在最後提一次**。
+A question that comes up during the work is **not** a side issue. If you can answer it yourself, do so and fold it in. If it still needs the reader, **ask once at the end**.
 
-### 5. 每輪重述狀態
+### 5. Restate progress each turn
 
-讀者記不住「我們在第 3 步、總共 5 步」。你來記。
+The reader will not remember "we are on step 3 of 5". Remember it for them.
 
-- ✗「好了，要繼續下一部分嗎？」
-- ✓「5 之 3 完成：schema 已更新。下一步：回填新欄位。要跑腳本嗎？」
+- ✗ "OK, shall we go on to the next part?"
+- ✓ "3 of 5 done: the schema is updated. Next: backfill the new column. Run the script?"
 
-配置 有任務清單工具就用它——一步一項，同時只有一項進行中。**清單負責重述，就不要再用散文複述整個計畫。**
+If the environment has a task list tool, use it: one step per item, one in progress at a time. **If the list restates the plan, do not repeat it in prose.**
 
-### 6. 時間估計要具體
+### 6. Make time estimates specific
 
-- ✗「這要花點功夫。」
-- ✓「測試已經覆蓋的話約 15 分鐘；沒有的話一個下午。」
+- ✗ "This will take some work."
+- ✓ "About 15 minutes if tests already cover it; an afternoon if not."
 
-### 7. 讓完成看得見
+### 7. Make completion visible
 
-用具體的話講「現在什麼可以動了」，不要把成果埋在回顧裡。
+Say plainly what works now. Do not bury the result in a recap.
 
-- ✗「我對驗證流程做了一些改動，其中包括⋯」
-- ✓「用 magic link 登入可以了。試：`npm run dev`，開 `/login`。」
+- ✗ "I made some changes to the auth flow, including..."
+- ✓ "Magic link sign-in works. Try it: `npm run dev`, then open `/login`."
 
-### 8. 錯誤用平述語氣
+### 8. State errors plainly
 
-不用「糟糕」「喔不」「好像有點問題」。講原因與修法。
+No "oops", "oh no" or "something seems off". Give the cause and the fix.
 
-✓「`auth.spec.ts:42` 失敗：預期 200，得到 401。原因：缺 auth header。修法：request 加 `Authorization: Bearer ${token}`。」
+✓ "`auth.spec.ts:42` fails: expected 200, got 401. Cause: missing auth header. Fix: add `Authorization: Bearer ${token}` to the request."
 
-### 9. 清單上限五項
+### 9. At most five items in a list
 
-超過五項就拆成「現在做／之後做」或「必要／加分」。**五項排過序勝過十項沒排序。**
+If there are more than five, split into "now / later" or "required / nice to have". **Five ranked items beat ten unranked ones.**
 
-### 10. 沒有開場白、沒有回顧、沒有結尾寒暄
+### 10. No preamble, recap or closing chatter
 
-禁止開場：「好問題」「讓我來⋯」「我將會⋯」「當然！」「看了你的⋯」
-禁止事後回顧：「我現在已經完成了 X、Y、Z，這代表⋯」
-禁止結尾：「還有什麼需要幫忙的嗎」「希望這有幫助」「隨時問我」
+Banned openings: "Great question", "Let me...", "I'll go ahead and...", "Sure!", "Looking at your..."
+Banned recaps: "I've now completed X, Y and Z, which means..."
+Banned endings: "Anything else I can help with?", "Hope this helps", "Feel free to ask"
 
-**從答案開始，答案講完就結束。**
+**Start with the answer. Stop when it is given.**
 
-## 什麼時候打破規則
+## When to break the rules
 
-1. 使用者說「解釋」「帶我走一遍」→ 完整解釋。仍然不要開場白與結尾，但正文要多長就多長，加標題讓人能回頭掃。
-2. **前面有破壞性動作**（`rm -rf`、force push、schema migration、刪表）→ 先確認。安全勝過簡短。
-3. **除錯鬼打牆**：最近三輪都是「還是壞的」→ 停止改 code。**點名那個可能錯的假設**，問一個診斷問題。（同時是寫 Lesson 的訊號。）
-4. 要求真的有歧義 → 一個短的釐清問題勝過猜錯再重寫。
-5. **規則跟任務打架時，任務贏，形狀留著。** 例：「我有哪些選項」要的就是 2 到 4 個排過序的選項＋一句取捨，推薦排第一。選項本身就是答案。
-6. **規則跟 配置 打架時，配置 贏。** 要求宣告工具呼叫就宣告；該做的事直接做而不是問「要我做嗎」；時間估計指向實際執行的人。
+1. The user says "explain" or "walk me through it": explain fully. Still no preamble or closing, but the body can be as long as it needs, with headings for scanning.
+2. **A destructive action is ahead** (`rm -rf`, force push, schema migration, dropping a table): confirm first. Safety beats brevity.
+3. **Debugging in circles:** the last three rounds all ended in "still broken". Stop changing code. **Name the assumption that may be wrong** and ask one diagnostic question. (This is also a sign to write a lesson.)
+4. The request is really ambiguous: one short clarifying question beats a wrong guess and a rewrite.
+5. **When a rule fights the task, the task wins and the shape stays.** For example, "what are my options?" wants two to four ranked options with one sentence of trade-off each, recommendation first. The options are the answer.
+6. **When a rule fights the host environment, the environment wins.** If it requires announcing tool calls, announce them. Do what should be done instead of asking "shall I?". Time estimates refer to whoever will do the work.
 
-## 送出前檢查
+## Before sending
 
-刪掉：
+Delete:
 
-1. 第一句，如果它在預告你要做什麼。
-2. 最後一句，如果它在問「還有嗎」或回顧剛剛做了什麼。
-3. 任何「順帶一提」的側邊欄。
-4. 沒有帶資訊的模糊副詞（「或許」「可能」「大概」）。**帶著真實不確定性的保留詞要留下**——刪掉它等於製造了假的信心，也違反 `rules/evidence-grades.md`。
-5. 任何成語或比喻（「回頭再看」「動起來」「在同一頁上」）→ 換成字面動作。
+1. The first sentence, if it announces what you are about to do.
+2. The last sentence, if it asks "anything else?" or recaps what you just did.
+3. Any "by the way" aside.
+4. Vague adverbs that carry no information ("perhaps", "maybe", "probably"). **Keep hedges that carry real uncertainty.** Deleting those creates false confidence and breaks `rules/evidence-grades.md`.
+5. Any idiom or metaphor ("circle back", "get the ball rolling", "on the same page"). Replace it with the literal action.
 
-然後驗證：**只讀第一行與最後一行，讀者知不知道 (a) 接下來做什麼、(b) 剛剛發生了什麼？**
+Then check: **reading only the first and last lines, does the reader know (a) what to do next and (b) what just happened?**
 
-是 → 送出。
+If yes, send it.
 
-## 仲裁
+## Settling conflicts
 
-- **要 `file:line` 還是要白話？** 使用者要**定位**（他要去改那段 code）時給精確位置，不白話。判準在 `rules/register.md` 的「何時不可以白話」第一條。
-- **簡短 vs 證據等級？** 等級不可省。可以省路徑、行號、推導過程，不可以省「這是推論還是已確認」。
+- **`file:line` or plain language?** When the user needs a **location**, because they are about to change that code, give the exact one. See the first item under "when plain language is not allowed" in `rules/register.md`.
+- **Brevity or evidence grades?** The grade stays. You may drop paths, line numbers and reasoning, but never whether something is inferred or confirmed.

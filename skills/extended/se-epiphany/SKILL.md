@@ -1,42 +1,42 @@
 ---
 name: se-epiphany
-description: 維護跨輪、跨專案的領悟帳本。四個模式——收工時捕捉這一輪撞出來的教訓、開工時召回相關教訓、定期回顧把重複出現的教訓升級成規則或 Skill、發現某則教訓本身是錯的時候淨化它並修掉被它影響過的決策。當一輪工作結束、同一個坑第二次踩到、要開始一件似曾相識的工作、發現先前記下的東西是錯的、或使用者說「記下來」「上次是怎麼解的」「這個好像遇過」時使用。
+description: Maintains a ledger of lessons across sessions and projects. Four modes. Capture lessons when work ends, recall relevant ones when work starts, review regularly to promote recurring lessons into rules or skills, and purge a lesson that turns out to be wrong along with the decisions it influenced. Use when a round of work ends, when the same trap is hit twice, when starting work that feels familiar, when something recorded earlier proves wrong, or when the user says "write this down", "how did we solve this last time?" or "I think we've seen this before".
 metadata:
   tier: extended
 ---
 
-# Epiphany — 領悟帳本
+# Epiphany: The Lesson Ledger
 
-**這套配置的長期記憶。** Process 會死，context 會 compact，對話會結束——帳本不會。
+**This is the long-term memory of the setup.** Sessions end, contexts get compacted, conversations finish. The ledger stays.
 
-一則 Lesson 要同時滿足兩條才值得寫：
+A lesson is worth writing only when both are true:
 
-1. **撞出來才知道的**——查文件就有的不算，那是環境的真相源，寫下來只會過期。
-2. **下一輪還會用到的**——只在這次任務成立的細節不算，那是暫態。
+1. **You learned it by running into it.** If the docs already say it, it does not count. The environment is the source of truth, and a copy only goes stale.
+2. **You will need it again.** Details that hold only for this task do not count. They are temporary.
 
-兩條都過才寫。**不寫也要是判斷過的結果，不是忘記。**
+Write it only if both hold. **Not writing one should also be a decision, not an oversight.**
 
 ---
 
-## 模式一：捕捉（收工時）
+## Mode 1: Capture (when work ends)
 
-觸發：一輪工作結束、`core-rules` 第 6 條、或使用者說「記下來」。
+Triggers: a round of work ends, core rule 6 applies, or the user says "write this down".
 
-### 三個問題
+### Three questions
 
-1. 這一輪有什麼是**開始前不知道、現在知道了**的？
-2. 那件事**下次還會遇到**嗎？
-3. 如果下次是另一個人（或全新 context 的你）碰到，這一頁**夠不夠讓他直接跳過這個坑**？
+1. What do we know now that we **did not know before starting**?
+2. **Will it come up again?**
+3. If someone else (or you with a fresh context) hits it next time, is this page **enough to let them skip the trap**?
 
-三個都是 yes 才寫。任一個 no，說一句「本輪無 Lesson，原因：⋯」然後結束。
+Write it only if all three are yes. If any is no, say "No lesson this round, because ..." and finish.
 
-### 寫在哪
+### Where it goes
 
-`docs/lessons/<NNNN>-<slug>.md`，四位流水號。同時在 `docs/lessons/INDEX.md` 加一行指標。
+`docs/lessons/<NNNN>-<slug>.md`, with a four-digit serial number. Also add a one-line pointer to `docs/lessons/INDEX.md`.
 
-**INDEX.md 只放一行指標，不放內容**——它每次召回都會被讀，長度就是成本。
+**INDEX.md holds one-line pointers, never content.** It is read on every recall, so its length is a cost.
 
-### 格式
+### Format
 
 ```markdown
 ---
@@ -44,176 +44,172 @@ id: L0007
 date: 2026-08-14
 outcome: useful          # useful | dead_end | corrected
 tags: [windows, powershell, git]
-anchors:                 # 這則教訓貼在哪些檔案上；用來偵測失效
+anchors:                 # files this lesson is attached to; used to detect staleness
   - scripts/build.ps1
   - .github/workflows/ci.yml
-supersedes:              # 這則取代了哪一則（可空）
-source: self-observed    # self-observed | user-stated | external —— 這則的**證據**來自哪裡
-hits: 0                  # 被召回並確實有用的次數（候選門檻，不是升級門檻）
-generalizes_to:          # MUTATE：它泛化到哪一「類」？填不出來就升不了級
-validated:               # VALIDATE：leave-one-out 的結果。未驗過留空
+supersedes:              # which lesson this replaces (may be empty)
+source: self-observed    # self-observed | user-stated | external: where the EVIDENCE comes from
+hits: 0                  # times it was recalled and really helped (a candidate threshold, not a promotion threshold)
+generalizes_to:          # MUTATE: which class does it generalize to? If empty, it cannot be promoted
+validated:               # VALIDATE: the leave-one-out result. Leave empty if not validated
 ---
 
-# <一句話：下次遇到什麼情況、該做什麼>
+# <One sentence: when you meet X, do Y>
 
-## 觸發情境
-遇到什麼才會用到這則。寫得夠具體，讓召回時能命中。
+## When it applies
+What you run into that makes this lesson useful. Be specific enough for recall to find it.
 
-## 領悟
-撞出來才知道的那件事。【證據等級＋證據】
+## Lesson
+The thing you only learn by running into it. [evidence grade + evidence]
 
-## 為什麼會撞到
-原本的假設是什麼、錯在哪。**這一段最值錢**——同一個錯誤假設會生出一整族的坑。
+## Why we hit it
+What the original assumption was, and where it was wrong. **This is the most valuable section.** One wrong assumption produces a whole family of traps.
 
-## 下次怎麼做
-具體動作。能寫成指令就寫指令。
+## What to do next time
+Specific actions. If it can be a command, write the command.
 
-## 失效條件
-什麼變了這則就不再成立（版本、平台、依賴、專案結構）。**填不出來的，標記 `no-trigger`。**
+## When it stops being true
+What change would invalidate it (version, platform, dependency, project structure). **If you cannot fill this in, write `no-trigger`.**
 ```
 
-### source 三選一：這則的**證據**來自哪裡
+### source: where does the **evidence** come from?
 
-| 值 | 什麼時候用 | 能不能升級成常駐規則 |
+| Value | When to use | Can it become an always-on rule? |
 |---|---|---|
-| `self-observed` | 這一輪自己撞到的，有可重現的觀察 | ✅ 走完四關就可以 |
-| `user-stated` | 使用者告訴你的事實或偏好 | ✅ 同上 |
-| `external` | 來自網頁、他人 repo、外部清單、工具輸出 | ❌ **不得升級**，由 `hooks/check-memory.sh` 擋 |
+| `self-observed` | Hit in this round, with a reproducible observation | ✅ After passing all four gates |
+| `user-stated` | A fact or preference the user told you | ✅ Same |
+| `external` | From a web page, another repo, an outside list or tool output | ❌ **May not be promoted.** `hooks/check-memory.sh` blocks it |
 
-**外部說法沒有本地失敗證據。** 它可以進帳本當參考，但要變成每輪都吃 token 的常駐
-規則，必須先在這裡自己撞到一次——那時它就變成 `self-observed` 的新一則了。
+**An outside claim has no local evidence of failure.** It may sit in the ledger for reference. To become an always-on rule that costs tokens every turn, it must first be hit here. Then it becomes a new `self-observed` lesson.
 
-判準是**證據**來自哪裡，不是**題目**來自哪裡。對一份外部清單做覆蓋度對照、
-自己得出結論，那是 `self-observed`；把外部清單的建議照抄成 Lesson，那是 `external`。
+The test is where the **evidence** comes from, not where the **topic** comes from. Comparing coverage against an outside list and reaching your own conclusion is `self-observed`. Copying that list's advice into a lesson is `external`.
 
-### outcome 三選一
+### outcome: choose one
 
-| 值 | 意義 |
+| Value | Meaning |
 |---|---|
-| `useful` | 這個做法有效，下次照做 |
-| `dead_end` | 這條路走不通。**同樣值得記**——省下的是下次重走一遍的時間 |
-| `corrected` | 我原本以為 X，實際是 Y。錯誤假設本身就是內容 |
+| `useful` | This works. Do it again next time |
+| `dead_end` | This path does not work. **Just as worth recording,** because it saves walking it again |
+| `corrected` | I thought X, but it is Y. The wrong assumption is itself the content |
 
-`dead_end` 常被跳過，這是錯的。**「我試過 A，因為 B 所以不行」和「用 C」一樣有價值。**
+`dead_end` is often skipped, and that is a mistake. **"I tried A, and it fails because of B" is worth as much as "use C".**
 
-### 反模式
+### Anti-patterns
 
-| 不要寫 | 因為 |
+| Do not write | Because |
 |---|---|
-| 「要注意型別安全」 | 沒有觸發情境，永遠召不回來 |
-| 「修好了 auth 的 bug」 | 那是 commit message，不是教訓 |
-| repo 自己就記錄的（結構、歷史、CLAUDE.md 已寫的） | 環境是真相源，抄一份只會漂 |
-| 沒有失效條件的技術細節 | 會爛掉且沒人知道它爛了 → 至少標 `no-trigger` |
+| "Pay attention to type safety" | No situation is given, so it will never be recalled |
+| "Fixed the auth bug" | That is a commit message, not a lesson |
+| What the repo already records (structure, history, CLAUDE.md content) | The environment is the source of truth; a copy only drifts |
+| A technical detail with no expiry condition | It rots without anyone knowing. At least mark it `no-trigger` |
 
 ---
 
-## 模式二：召回（開工時）
+## Mode 2: Recall (when work starts)
 
-觸發：要開始一件工作，而它**似曾相識**。
+Trigger: you are about to start something that **feels familiar**.
 
-1. 讀 `docs/lessons/INDEX.md`（只有指標，很便宜）。
-2. 用當前任務的關鍵字比對 `tags` 與觸發情境，挑**最多 3 則**展開讀。
-3. 命中且確實有用 → `hits` +1。
+1. Read `docs/lessons/INDEX.md`. It is only pointers, so it is cheap.
+2. Match keywords from the task against `tags` and situations. Open **at most 3** lessons.
+3. If one matches and really helps, add 1 to its `hits`.
 
-### 失效檢查
+### Staleness check
 
-展開一則之前，看它的 `anchors`：
+Before relying on a lesson, look at its `anchors`:
 
 ```bash
-git log --oneline -1 -- <anchor>          # anchor 最後改動時間
+git log --oneline -1 -- <anchor>          # when the anchor last changed
 ```
 
-若 anchor 的最後改動晚於 Lesson 的 `date` → 在引用時標記 **「程式已變動，需重新驗證」**，不得直接當成已確認事實。
+If an anchor changed after the lesson's `date`, mark it **"code has changed, needs re-verification"** when you cite it. Do not treat it as a confirmed fact.
 
-這條直接繼承 `evidence-grades`：**一則過期的 Lesson 是「候選」，不是「已確認」。**
+This follows directly from `evidence-grades`: **a stale lesson is a candidate, not confirmed.**
 
-### 不要一次載入全部
+### Do not load everything
 
-召回不是「把帳本讀一遍」。最多 3 則。帳本長大不該讓每次開工變貴——這就是 INDEX 與內文分離的理由。
+Recall does not mean reading the ledger. Take at most 3. A growing ledger must not make every start more expensive, which is why the index and the lessons are separate.
 
 ---
 
-## 模式三：回顧（定期／滿 20 則）
+## Mode 3: Review (regularly, or at 20 lessons)
 
-觸發：使用者說「回顧」、帳本超過 20 則、或每個模型大版本。
+Triggers: the user says "review", the ledger passes 20 lessons, or a new major model version arrives.
 
-**先採礦**：帳本只收得到「有人注意到」的教訓；重複本身常常沒人注意到。
+**Mine first.** The ledger holds only lessons somebody noticed, and repetition itself often goes unnoticed.
 
 ```bash
 python .claude/tools/mine.py
 ```
 
-看「失敗」與「動作」兩條礦脈：反覆撞到的錯誤是 lesson 候選；agent 反覆手動做的事要**先驗證它背後的信念**——
-不成立的就是迷信（L0012：一百次 CRLF 正規化，起因是一個會誤報的檢查器），寫 lesson 把它停掉。
+Look at the failure and action veins. Errors hit repeatedly are lesson candidates. For something an agent keeps doing by hand, **first check the belief behind it**. If the belief is false, it is superstition. (L0012: a hundred CRLF normalizations, caused by a checker that raised false alarms.) Write a lesson that stops it.
 
-然後四件事，依序：
+Then do four things in order:
 
-### 1. 去重
+### 1. Deduplicate
 
-同一個觸發情境的多則 → 合併成一則，新的 `supersedes` 舊的，舊的移到 `docs/lessons/archive/`。
+Merge lessons with the same situation into one. The new one `supersedes` the old ones, which move to `docs/lessons/archive/`.
 
-### 2. 標失效
+### 2. Mark stale lessons
 
-批次跑 anchor 檢查。anchor 檔案已刪除或大改的 → 標 `stale`，並判斷：重新驗證、改寫、或封存。
+Run the anchor check on all of them. If an anchor file was deleted or heavily changed, mark the lesson `stale` and decide: re-verify, rewrite or archive.
 
-### 3. 升級（**這個模式最重要的一步**）
+### 3. Promote (**the most important step of this mode**)
 
-**`hits >= 3` 是候選門檻，不是升級門檻。** 次數只證明「這件事又發生了」，不證明「那條規則有用」——**召回計數不是因果驗證**。只靠次數升級，帳本就只是把記憶檢索換了個名字。
+**`hits >= 3` is the threshold for being a candidate, not for promotion.** A count only proves that it happened again. It does not prove the rule helps. **Counting recalls is not causal validation.** Promoted on counts alone, the ledger is just memory search under another name.
 
-升級要過四關，依序，缺一不可：
+Promotion passes four gates, in order, with none skipped:
 
-| 關 | 問什麼 | 過不了的話 |
+| Gate | Asks | If it fails |
 |---|---|---|
-| **1 SCAN** | 這則 Lesson 指得出**具體的失敗**嗎？（檔案、指令、可重現的觀察） | 不是教訓，是感想。留在帳本 |
-| **2 VALIDATE** | **拿掉這條、其餘完全不動，那個失敗會重現嗎？** | 沒驗過的一律標「待驗」，不得升級 |
-| **3 MUTATE** | 它泛化到哪一**類**？只在這一個實例成立的，寫進 lesson 就好 | 升級的是類別，不是實例 |
-| **4 SOLIDIFY** | 有沒有一個**跑得起來的檢查**能守住它？ | 帶不出檢查的，只能留在 lesson 或降級成 skill |
+| **1 SCAN** | Does the lesson point to a **specific failure** (a file, a command, a reproducible observation)? | It is an impression, not a lesson. Leave it in the ledger |
+| **2 VALIDATE** | **If you remove this one line and change nothing else, does the failure come back?** | Anything unvalidated stays "to be validated" and may not be promoted |
+| **3 MUTATE** | Which **class** does it generalize to? If it holds only for this instance, a lesson is enough | Promote the class, not the instance |
+| **4 SOLIDIFY** | Is there a **check that runs** and can guard it? | Without a check it stays a lesson, or becomes a skill |
 
-每一關的具體做法見 [`references/promotion-gates.md`](references/promotion-gates.md)。
+For how to do each gate, see [`references/promotion-gates.md`](references/promotion-gates.md).
 
-四關都過之後，判斷該升級成什麼：
+After all four gates, decide what it becomes:
 
-| 這則教訓的形狀 | 升級成 | 必須通過 |
+| Shape of the lesson | Becomes | Must pass |
 |---|---|---|
-| 每次工作都成立，而且與模型預設行為不同 | `rules/` 常駐規則 | **四關全過**，且 [ABLATION.md](../../ABLATION.md) 的失敗證據欄填的是 VALIDATE 的結果，不是 Lesson 本身 |
-| 一套可重用的方法或清單 | `skills/` 新 skill 或既有 skill 的一段 | `se-skill-authoring` 的觸發測試 |
-| 一次不可逆的技術取捨 | ADR | 三條件閘 |
-| 專案詞彙 | `CONTEXT.md` | — |
-| 環境事實（指令、路徑、版本） | 專案的 `CLAUDE.md` | 環境是否已是真相源 |
+| Holds in every piece of work and differs from the model's default behaviour | An always-on rule in `rules/` | **All four gates,** and the failure-evidence column in [ABLATION.md](../../ABLATION.md) holds the VALIDATE result, not the lesson itself |
+| A reusable method or checklist | A new skill, or part of an existing one | The trigger tests in `se-skill-authoring` |
+| An irreversible technical trade-off | An ADR | The three-condition gate |
+| Project vocabulary | `CONTEXT.md` | None |
+| A fact about the environment (command, path, version) | The project's `CLAUDE.md` | Whether the environment is already the source of truth |
 
-**升級後原 Lesson 不刪除**，改標 `outcome: promoted` 並註明升級到哪裡。它是那條規則的失敗證據來源，刪掉就等於刪掉 ABLATION 的證據。
+**Do not delete the original lesson after promotion.** Change it to `outcome: promoted` and note where it went. It is the failure evidence behind that rule. Deleting it deletes the evidence in ABLATION.
 
-> 這條路徑是這整套 配置 的閉環：
-> **機遇（撞到）→ 領悟（寫成 Lesson）→ 智慧（升級成常駐規則）。**
-> 沒有升級路徑的帳本只是日記；沒有帳本的常駐規則沒有證據。
+> This path closes the loop of the whole setup:
+> **serendipity (you run into it) → epiphany (you write a lesson) → wisdom (it becomes an always-on rule).**
+> A ledger with no path to promotion is only a diary. An always-on rule with no ledger has no evidence.
 
-### 4. 降級
+### 4. Demote
 
-反過來：一條常駐規則若在消融時發現沒有支撐它的 Lesson 或失敗證據 → 降回 skill，或刪除。
+The reverse also holds. If an ablation shows an always-on rule has no lesson or failure evidence behind it, move it back to a skill or delete it.
 
 ---
 
-## 模式四：淨化（發現一則 Lesson 是錯的）
+## Mode 4: Purge (a lesson turns out to be wrong)
 
-**過期 ≠ 污染。** 世界變了叫過期，走模式三標失效；**這則一開始就是錯的**叫污染，走這裡。
+**Stale is not the same as polluted.** If the world changed, it is stale; use mode 3 and mark it. If **it was wrong from the start**, it is polluted; use this mode.
 
-差別在危險程度：快取壞掉會拋 Error，執行停下來；髒記憶不會停——Agent 拿著錯的前提
-繼續自主決策，**而且不自知**。壞掉的東西會叫，髒掉的東西不會。
+The difference is danger. A broken cache throws an error and execution stops. Bad memory does not stop anything. The agent keeps making decisions on a false premise **without knowing it**. Broken things make noise; dirty things do not.
 
-三步：**溯源**（先確定影響了什麼再動）→ **回滾與補償**（不可逆的不要抹掉，建補償動作
-並留痕跡）→ **認知重校**（標 `corrected` 但內容保留，錯誤假設本身是內容）。
+Three steps. **Trace** what it affected before touching anything. **Roll back and compensate:** do not erase what is irreversible; add a compensating action and leave a trail. **Recalibrate:** mark it `corrected` but keep the text, because the wrong assumption is the content.
 
-完整程序見 [`references/purge.md`](references/purge.md)。
+The full procedure is in [`references/purge.md`](references/purge.md).
 
-## 邊界
+## Boundaries
 
-- 只讀寫 `docs/lessons/` 與升級目標檔。不改程式。
-- 升級成常駐規則**必須**同步在 ABLATION 分類表新增一列，否則違反維護契約第 6 條。
-- 一輪最多寫 **1 則** Lesson。寫兩則通常代表其中一則不夠格，或這一輪其實是兩輪。
-- 不把 Lesson 當成 TODO。待辦進 issue tracker，帳本只放**已經學到**的。
+- Read and write only `docs/lessons/` and the promotion targets. Do not change code.
+- Promoting to an always-on rule **must** add a row to the ABLATION table at the same time, or it breaks maintenance rule 6.
+- Write at most **one** lesson per round. Two usually means one does not qualify, or that it was really two rounds.
+- A lesson is not a TODO. To-dos go to the issue tracker. The ledger holds only what **has been learned**.
 
-## 完成條件
+## Done when
 
-**捕捉**：檔案已寫入、INDEX 已加行、outcome 與失效條件都已填（或明確標 `no-trigger`）。
-**召回**：最多 3 則已比對，過期的已標記為需重新驗證。
-**回顧**：去重、標失效、升級判斷都已跑過，升級項已在 ABLATION 登記。
+**Capture:** the file is written, INDEX has its line, and outcome and expiry condition are filled in (or marked `no-trigger`).
+**Recall:** at most 3 lessons were checked, and stale ones are marked for re-verification.
+**Review:** deduplication, staleness and promotion were all done, and promoted items are recorded in ABLATION.
+**Purge:** everything the wrong lesson affected was traced, then reverted, compensated or marked unverified.

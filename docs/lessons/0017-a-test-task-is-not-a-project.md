@@ -2,34 +2,34 @@
 id: L0017
 date: 2026-11-30
 outcome: useful
-tags: [對外材料, 出處, 證據等級]
+tags: [external material, provenance, evidence grades]
 anchors:
   - .claude/rules/evidence-grades.md
   - skills/extended/se-agent-eval/SKILL.md
 supersedes:
 source: user-stated
 hits: 0
-generalizes_to: 任何替使用者寫的對外材料（簡報、履歷、README、面試稿）——每一條都要追到使用者自己的 repo 或紀錄，不能從對話裡的測試、舊筆記或別人的整理推出來
+generalizes_to: Any material written for the user that others will read (slides, a resume, a README, interview notes), because every line must be traced to the user's own repo or records, not inferred from tests in the conversation, old notes or someone else's summary
 validated:
 ---
 
-# 測試題不是作品：替使用者寫材料，每一條都要追到出處
+# A test task is not a project: trace every line written for the user to a source
 
-## 觸發情境
+## When this applies
 
-替使用者做面試簡報。對話裡剛用一道模擬面試題（企業知識庫問答）測過他的工具，舊的準備文件裡也列了幾個專案與數字。
+You prepare interview slides for the user. The conversation has just used a mock interview question (Q&A over a company knowledge base) to test one of their tools, and an old preparation document lists several projects and numbers.
 
-## 領悟
+## Lesson
 
-簡報把那道**測試題**寫成了使用者的「專案主線」，又把準備文件裡的兩個專案與數字原樣搬上去；本機 repo 裡根本找不到那兩個專案【已確認：`D:\Github repo` 底下沒有對應目錄】。使用者的原話是「不要無中生有」。
+The slides presented that **test question** as the user's main project, and copied two projects and their numbers from the preparation document. No such projects existed in the local repos [confirmed: no matching directory in the user's local repo folder]. In the user's words, translated: "do not make things up".
 
-錯在把兩種東西當成同一種證據：
+The mistake was treating two different things as the same kind of evidence:
 
-- **對話裡發生過的事**（拿一道題測工具）只證明「工具跑過這道題」，不證明「使用者做過這個專案」。
-- **別人或過去的自己整理的文件**是二手的，要回到一手來源（repo 的 README、結果檔、程式）對過才算。
+- **Something that happened in the conversation** (testing a tool with a question) proves only that the tool ran on that question, not that the user built such a project.
+- **A document compiled by someone else, or by a past self,** is second-hand. It counts only after checking the first-hand source (a repo's README, a results file, code).
 
-修正後的做法：每一條都標出處（repo 路徑或結果檔），找不到一手來源的拿掉並問使用者；測試結果一律標成「測試」。
+The corrected method: give every line a source (a repo path or results file), remove lines without a first-hand source and ask the user, and always label test results as tests.
 
-## 失效條件
+## Invalid when
 
-使用者明確提供了來源（貼了 repo、結果或原文），或材料本來就是給使用者自己看的草稿、會再自行核對時，不用逐條追出處。
+The user explicitly provided the source (pasted the repo, the result or the original text), or the material is a draft only for the user, who will check it. Then not every line has to be traced.

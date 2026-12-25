@@ -1,11 +1,11 @@
-# repo 內一律 LF，避免跨平台產生整片假變更
+# Always LF inside the repo, to avoid whole-file false changes across platforms
 * text=auto eol=lf
 
 *.md   text eol=lf
 *.json text eol=lf
 LICENSE text eol=lf
 
-# 二進位：不做換行轉換
+# Binary: no line-ending conversion
 *.png binary
 *.jpg binary
 *.webp binary

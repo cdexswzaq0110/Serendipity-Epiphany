@@ -1,100 +1,100 @@
 ---
 name: se-preflight
-description: 在依賴任何外部能力之前先做一次前置檢查——把每種能力維護成「首選 ▸ 備選」的有序後端清單，真實探測而不只看命令存不存在，回報現在實際走哪一條、壞的怎麼修。當要用外部 CLI、MCP server、瀏覽器、API 或任何配額型資源、某個工具突然不能用、或在新機器上第一次跑這套流程時使用。
+description: Runs a preflight check before relying on any external capability. Keeps each capability as an ordered list of preferred and fallback backends, probes them by really using them instead of only checking that a command exists, and reports which path is in use and how to fix what is broken. Use before depending on an external CLI, MCP server, browser, API or any quota-limited resource, when a tool suddenly stops working, or the first time this workflow runs on a new machine.
 metadata:
   tier: extended
 ---
 
-# Capability Doctor — 前置檢查
+# Preflight
 
-**Connection Pool 的取得程序。** 外部能力會換代、會被封、會過期。這個 skill 讓「換接入方式」變成調整清單順序，而不是重寫流程。
+External capabilities get replaced, blocked and expired. This skill turns "switch to another way in" into reordering a list, instead of rewriting a workflow.
 
-## 核心設計
+## Core design
 
-**每一種能力 = 一份有序的後端清單。**
-
-```
-能力：跨模型審查
-  首選 ▸ codex CLI
-  備選 ▸ 平台原生 Subagent
-  備選 ▸ 降級（同模型不同 context，標記 [降級]）
-```
-
-換後端 = 調整順序。呼叫端不需要知道換了什麼——但**必須被告知現在走哪一條**。
-
-## 三條鐵律
-
-### 1. 探測是真的跑一次，不是看命令在不在
-
-`which codex` 回傳 0 不代表 `codex` 能用：可能沒登入、配額用完、版本太舊、在錯的環境（Windows 登入了但你現在在 WSL）。
-
-**探測 = 執行一個最小的真實操作**，例如 `codex login status`、`gh auth status`、對 MCP server 發一次 `list_tools`。
-
-### 2. 前置檢查一次做完，不要邊跑邊發現
-
-在 Frame 階段（`se-scheduling` Phase 0）一次檢查完所有這一輪會用到的能力。**跑到一半才發現缺工具，等於整輪重來。**
-
-### 3. 降級要說出來，不要靜默切換
-
-首選失效 → 用備選，並**明說換了哪一個、為什麼**。
-
-靜默降級最貴的地方不是效能，是**你以為你有的保證其實沒有**——例如以為兩個 Reviewer 是不同模型，實際上都降級到同一個。
-
-## 前置檢查報告格式
+**Every capability is an ordered list of backends.**
 
 ```
-能力            狀態    現在走           備註
-──────────────────────────────────────────────────────────
-Git             ✓       git 2.43         —
-GitHub          ✓       gh (已認證)      —
-跨模型審查      ⚠       平台 Subagent    codex 未登入 → `codex login`
-瀏覽器驗證      ✓       內建瀏覽器       —
-網路搜尋        ✗       無               需設定；本輪相關結論標「未驗證」
-MCP: <name>     ✓       stdio            —
-平台並行數      ✓       上限 <N>         —
+Capability: cross-model review
+  Preferred ▸ codex CLI
+  Fallback  ▸ the platform's own subagent
+  Fallback  ▸ degraded (same model, different context, marked [degraded])
 ```
 
-三種狀態：`✓` 可用 · `⚠` 降級可用（註明降到哪、怎麼修）· `✗` 不可用（註明本輪哪些結論會因此受限）。
+Switching backends means changing the order. Callers do not need to know what changed, but they **must be told which path is in use now**.
 
-## 安全預設
+## Three hard rules
 
-| 原則 | 落地 |
+### 1. Probing means really running it, not checking that the command exists
+
+`which codex` returning 0 does not mean `codex` works. It may be logged out, out of quota, too old, or in the wrong environment (logged in on Windows while you are in WSL).
+
+**A probe is one minimal real operation,** such as `codex login status`, `gh auth status` or one `list_tools` call to an MCP server.
+
+### 2. Check everything up front, not as you go
+
+In the framing phase (`se-scheduling` Phase 0), check every capability this round will use. **Finding a missing tool halfway through means redoing the round.**
+
+### 3. Announce a fallback; never switch silently
+
+If the preferred backend fails, use the next one and **say which one and why**.
+
+The most expensive part of a silent fallback is not performance. **You think you have a guarantee that you do not have.** For example, you believe two reviewers are different models when both fell back to the same one.
+
+## Report format
+
+```
+Capability            Status  Using now            Note
+──────────────────────────────────────────────────────────────
+Git                   ✓       git 2.43             -
+GitHub                ✓       gh (authenticated)   -
+Cross-model review    ⚠       platform subagent    codex not logged in → `codex login`
+Browser verification  ✓       built-in browser     -
+Web search            ✗       none                 Needs setup; related conclusions marked "unverified"
+MCP: <name>           ✓       stdio                -
+Parallelism           ✓       limit <N>            -
+```
+
+Three states: `✓` available, `⚠` available in degraded form (say what it fell back to and how to fix it), `✗` unavailable (say which conclusions this limits).
+
+## Safe defaults
+
+| Principle | In practice |
 |---|---|
-| **預設不改系統** | 檢查與回報是預設行為。安裝、寫設定、改 PATH 都要**明確授權**才做 |
-| **先預覽** | 有 dry-run 的先跑 dry-run，把會做的事列出來再問 |
-| **憑證只在本機** | Token、Cookie 存在使用者本機，權限收到只有擁有者可讀。不上傳、不寫進 repo、不進 log |
-| **憑證不經聊天框** | 使用者在對話裡貼了 key → 告訴他改用環境變數或本機設定檔，不要幫他存進檔案裡然後 commit |
-| **有卸載路徑** | 裝了什麼要能拆乾淨，包含它寫到 repo 外的狀態 |
+| **Do not change the system by default** | Checking and reporting is the default. Installing, writing configuration or changing PATH needs **explicit permission** |
+| **Preview first** | If there is a dry run, run it, list what would happen, then ask |
+| **Credentials stay on this machine** | Tokens and cookies live locally, readable only by their owner. Do not upload them, write them into the repo or log them |
+| **Credentials do not go through chat** | If the user pastes a key into the conversation, tell them to use an environment variable or a local config file. Do not save it to a file and commit it |
+| **There is a way to uninstall** | Whatever was installed can be fully removed, including state written outside the repo |
 
-**API key 與密碼由使用者自己輸入。** 不代填、不代建帳號、不代過驗證。
+**The user enters API keys and passwords.** Do not fill them in, create accounts or pass verification for them.
 
-## 快取探測結果
+## Caching probe results
 
-同一輪內不要重複探測。把結果記在 Frame 階段的能力表裡，後續派發直接讀。
+Do not probe twice in one round. Record the results in the capability table from the framing phase and read them from there.
 
-跨輪**不要**快取——環境會變，上一輪能用不代表現在能用。真的要快取，寫一個帶時間戳的本機設定檔，並在讀取時檢查它多舊。
+**Do not** cache across rounds. The environment changes, and what worked last time may not work now. If you really need a cache, write a local file with a timestamp and check its age when reading it.
 
-> 這條同時是省 token 的：每次啟動都重讀一遍工具說明是浪費。已知指令形狀就直接呼叫，只有在介面未知、呼叫失敗、或剛安裝更新時才去讀完整說明。
+> This also saves tokens. Rereading a tool's documentation at every start is waste. If you know the shape of a command, call it. Read the full docs only when the interface is unknown, the call failed or the tool was just installed or updated.
 
-## 常見能力與探測方式
+## Common capabilities and how to probe them
 
-| 能力 | 探測 | 常見失效 |
+| Capability | Probe | Common failure |
 |---|---|---|
-| Git | `git --version` + `git rev-parse --show-toplevel` | 不在 repo 內 |
-| GitHub | `gh auth status` | 未認證、token 過期 |
-| 另一個 AI CLI | `<cli> login status` 或最小 `-p` 呼叫 | 未登入、配額、環境不對（Windows vs WSL） |
-| MCP server | 列一次 tools | 未啟動、設定路徑錯 |
-| 瀏覽器操作 | 開一個空白分頁 | 平台不支援 |
-| 容器 | `docker info` | daemon 沒起來 |
-| 語言 runtime | `<runtime> --version` | 版本太舊、多版本衝突、PATH 順序 |
+| Git | `git --version` + `git rev-parse --show-toplevel` | Not inside a repo |
+| GitHub | `gh auth status` | Not authenticated, token expired |
+| Another AI CLI | `<cli> login status`, or a minimal `-p` call | Logged out, quota, wrong environment (Windows or WSL) |
+| MCP server | List its tools once | Not running, wrong path in config |
+| Browser control | Open a blank tab | Not supported by the platform |
+| Containers | `docker info` | The daemon is not running |
+| Language runtime | `<runtime> --version` | Too old, version conflicts, PATH order |
 
-**環境隔離要特別注意**：Windows 與 WSL 是兩個獨立環境。一邊登入了，另一邊不會自動生效。探測必須在**實際要執行的那個環境**裡跑。
+**Watch for separate environments.** Windows and WSL are two of them. Logging in on one does not log you in on the other. Probe in the environment **where the work will actually run**.
 
-**巢狀執行也是另一個環境**：從一個 agent session（例如 Claude Code）裡啟動另一個 CLI 或伺服器，子程序會繼承宿主的環境變數（`CLAUDE_CODE_*`、`ANTHROPIC_BASE_URL` 之類），CLI 會改走宿主的登入而失敗。探測與實際執行都要用清掉這些變數後的環境；在某個 app 內建的終端機登入，也要從實際執行的那個環境再跑一次 `auth status` 確認有存下來（L0018）。
+**Nested execution is another environment.** When you start a CLI or server from inside an agent session such as Claude Code, the child process inherits the host's environment variables (`CLAUDE_CODE_*`, `ANTHROPIC_BASE_URL` and so on). The CLI then uses the host's login and fails. Clear those variables for both the probe and the real run. If you logged in from a terminal built into some app, run `auth status` again from the environment that will do the work, to confirm the login was saved (L0018).
 
-## 完成條件
+## Done when
 
-- 這一輪會用到的能力都探測過（真實操作，不是看命令存在）。
-- 報告列出每個能力現在實際走哪一條後端。
-- 降級的都已明說；不可用的都已註明本輪哪些結論會受限。
-- 沒有在未經明確授權的情況下安裝、寫設定或改系統。
+- Every capability this round will use was probed with a real operation, not just by checking that a command exists.
+- The report shows which backend each capability is using now.
+- Every fallback was announced, and every unavailable item says which conclusions it limits.
+- Nothing was installed, configured or changed on the system without explicit permission.

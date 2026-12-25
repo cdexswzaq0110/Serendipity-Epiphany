@@ -1,28 +1,30 @@
 #!/usr/bin/env python3
-"""經驗採礦：從 session 逐字紀錄裡找出「一直重複」的東西——學習迴圈的第一步。
+"""Experience mining: find what keeps repeating in session transcripts. The first step of the learning loop.
 
-學習新技能的機制（skill-candidates ＋ promote_skill.py）都在，但從建立到 2026-09-24
-一個候選都沒有：迴圈的第一步「注意到重複」一直靠人。唯一一次跑通（se-resume）是人工翻
-逐字紀錄，看到「Continue from where you left off.」出現 9 次。這支把那一步機械化。
+The mechanism for learning new skills (skill-candidates + promote_skill.py) existed, but up to 2026-09-24 it had
+produced no candidate at all: the first step, noticing the repetition, depended on a person. The only time it ran end
+to end (se-resume), somebody read the transcripts by hand and saw "Continue from where you left off." nine times.
+This tool mechanizes that step.
 
-三條礦脈：
-  需求  使用者重複說的話      → 路由缺口／新 skill 的觸發案例（來源 session-trace）
-  失敗  反覆撞到的錯誤        → lesson 候選
-  動作  agent 反覆手動做的事  → 自動化候選——或者迷信
+Three veins:
+  needs     what the user keeps saying             -> a routing gap / trigger cases for a new skill (source session-trace)
+  failures  errors that are hit again and again    -> lesson candidates
+  actions   what the agent keeps doing by hand     -> automation candidates, or superstition
 
-**採礦只產生候選，不產生能力。** 每個重複背後都有一個信念（「這件事需要做」），
-先驗證信念，再走 promote_skill.py／se-epiphany 的閘。第一次跑就挖到一個迷信：
-CRLF 正規化手動做了一百多次，起因是一個在這台機器上會誤報的檢查器（docs/lessons/0012）。
+**Mining produces candidates, not abilities.** Behind every repetition is a belief ("this has to be done"). Verify the
+belief first, then go through the gates in promote_skill.py / se-epiphany. The very first run found a superstition:
+CRLF normalization had been done by hand over a hundred times because of a checker that gives false alarms on this
+machine (docs/lessons/0012).
 
-只讀**人類 session**（有 origin.kind == "human" 的訊息）：headless 評測會把同一句案例
-跑很多次，算進來就是假的重複。
+Reads only **human sessions** (with a message whose origin.kind == "human"). A headless evaluation runs the same case
+many times, and counting those would be false repetition.
 
-用法：
-  python .claude/tools/mine.py                  報告（本專案的逐字紀錄）
+Usage:
+  python .claude/tools/mine.py                  report (this project's transcripts)
   python .claude/tools/mine.py --json
-  python .claude/tools/mine.py seed <skill 名> --from N1 --from N2 --from N3
-      把需求礦脈裡編號 N 的原話逐字寫成候選 skill 的觸發案例（附 session），
-      不同說法才算不同案例；SKILL.md 本體與 validated 要自己寫——那是判斷，不是採礦。
+  python .claude/tools/mine.py seed <skill name> --from N1 --from N2 --from N3
+      Write need N word for word as trigger cases for a candidate skill (with the session). Only different wordings
+      count as different cases. Write the body of SKILL.md and validated yourself: that is judgement, not mining.
 """
 import argparse
 import json
@@ -43,20 +45,20 @@ CLAUDE = Path(__file__).resolve().parents[1]
 MIN_NEED, MIN_FAIL, MIN_ACT, MIN_SESS = 3, 3, 10, 2
 TRIVIAL = {"cd", "echo", "export", "printf", "true", "exit", "done", "fi", "do", "then", "else",
            "wait", "sleep", "set", "local", "return", "EOF", "PY", "---", "```"}
-# 純查看的指令不是自動化候選——它們本來就該由人或 agent 看完再判斷
+# read-only commands are not automation candidates: someone is supposed to look at the output and judge
 READONLY = re.compile(r"^(tail|head|wc|cat|ls|grep|od|xxd|file|diff|column|sort|uniq|awk|cut|tr"
                       r"|sed -n|git (status|log|diff|show|branch|rev-parse|ls-files|ls-remote|fetch))\b")
 
 
 def transcripts_dir(top):
-    """Claude Code 把逐字紀錄放在 ~/.claude/projects/<專案路徑把非英數字元換成 ->。"""
+    """Claude Code keeps transcripts in ~/.claude/projects/<project path with non-alphanumeric characters replaced by ->."""
     return Path.home() / ".claude" / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(top))
 
 
 def project_root():
     try:
         r = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True,
-                           encoding="utf-8", errors="replace")  # Windows 預設 cp950，路徑裡的「—」會解壞
+                           encoding="utf-8", errors="replace")  # a local code page such as cp950 on Windows would garble a dash in the path
         if r.returncode == 0 and r.stdout.strip():
             return r.stdout.strip()
     except OSError:
@@ -64,7 +66,7 @@ def project_root():
     return os.getcwd()
 
 
-# ---------- 讀逐字紀錄 ----------
+# ---------- read transcripts ----------
 
 def _text(content):
     if isinstance(content, str):
@@ -75,7 +77,7 @@ def _text(content):
 
 
 def read_session(path):
-    """回傳 (是否人類 session, 依序的事件)。事件：("prompt", 原話, meta) ／ ("error", 文字) ／ ("tool", 名稱, 輸入)。"""
+    """Return (is it a human session, events in order). Events: ("prompt", wording, meta) / ("error", text) / ("tool", name, input)."""
     evs, human = [], False
     for line in open(path, encoding="utf-8", errors="replace"):
         try:
@@ -105,11 +107,11 @@ def read_session(path):
     return human, evs
 
 
-# ---------- 正規化 ----------
+# ---------- normalize ----------
 
 def norm_prompt(s):
     s = " ".join(s.split()).strip()
-    if (not s or s.startswith(("<", "[Image")) or len(s) > 200  # 系統標籤、圖片尺寸說明不是使用者的話
+    if (not s or s.startswith(("<", "[Image")) or len(s) > 200  # system tags and image size notes are not the user's words
             or "This session is being continued" in s):
         return None
     return s.lower().rstrip("。.!！?？ ")
@@ -125,7 +127,7 @@ def norm_error(s):
 
 
 def strip_heredocs(cmd):
-    """heredoc 內文是資料（python 腳本、commit message），不是 agent 做的動作。"""
+    """A heredoc body is data (a Python script, a commit message), not an action by the agent."""
     out, lines, i = [], cmd.split("\n"), 0
     while i < len(lines):
         line = lines[i]
@@ -141,24 +143,24 @@ def strip_heredocs(cmd):
 
 def norm_actions(cmd):
     acts = []
-    # 跨行的引號字串（python -c "…多行…"）也是資料，先收成一個佔位符，不然每一行程式都會被當成一個動作
+    # a quoted string over several lines (python -c "...") is data too; collapse it, or every line of code counts as an action
     cmd = re.sub(r"\"(?:[^\"\\]|\\.)*\"|'[^']*'", lambda m: "<q>" if "\n" in m.group(0) else m.group(0),
                  strip_heredocs(cmd), flags=re.S)
     for part in re.split(r"\s*(?:&&|\|\||;|\||\n)\s*", cmd):
-        if re.match(r"^\s*\w+=", part):  # 變數賦值
+        if re.match(r"^\s*\w+=", part):  # variable assignment
             continue
-        part = re.sub(r"^(do|then|else)\s+", "", part.strip())  # 迴圈裡的動作也是動作（CRLF 正規化就藏在 do 後面）
+        part = re.sub(r"^(do|then|else)\s+", "", part.strip())  # actions inside a loop count too (the CRLF normalization was hidden after a do)
         if (not part or len(part) < 4 or part[0] in "\"')" or part.split()[0] in TRIVIAL
                 or part.startswith(("#", "for ", "if ", "while ")) or READONLY.match(part)):
             continue
-        part = re.sub(r"\"([^\"]{25,})\"|'([^']{25,})'", "<q>", part)  # 長字串是內容，短的（sed 表達式）是動作的一部分
+        part = re.sub(r"\"([^\"]{25,})\"|'([^']{25,})'", "<q>", part)  # a long string is content; a short one (a sed expression) is part of the action
         part = re.sub(r"\"[^\"]*[\\/][^\"]*\"|[A-Za-z]:[\\/]\S+|\S*[\\/]\S+\.\w+|\S+\.(md|py|sh|json|jsonl|txt)\b", "<f>", part)
         acts.append(" ".join(part.split()[:6]))
     return acts
 
 
 def eval_cases():
-    """docs/eval/trigger-cases.md 裡已收錄的原話 → (案例 ID, 該載入的 skill)。"""
+    """Wordings already in docs/eval/trigger-cases.md -> (case ID, the skill that should load)."""
     p = CLAUDE.parent / "docs" / "eval" / "trigger-cases.md"
     out = {}
     if not p.exists():
@@ -168,11 +170,11 @@ def eval_cases():
         if len(cells) >= 3 and re.fullmatch(r"[A-Z]\d+", cells[0]):
             k = norm_prompt(cells[1])
             if k:
-                out[k] = (cells[0], ",".join(re.findall(r"`([a-z0-9-]+)`", cells[2])) or "—")
+                out[k] = (cells[0], ",".join(re.findall(r"`([a-z0-9-]+)`", cells[2])) or "-")
     return out
 
 
-# ---------- 採礦 ----------
+# ---------- mine ----------
 
 def mine(tdir):
     need = defaultdict(lambda: {"n": 0, "sessions": set(), "text": None, "meta": False, "skills": defaultdict(int)})
@@ -196,12 +198,12 @@ def mine(tdir):
                     g["sessions"].add(sid)
                     g["text"] = g["text"] or " ".join(e[1].split())
                     g["meta"] = g["meta"] or e[2]
-                    g["skills"]["（無）"] += 1  # 之後看到 Skill 就改記
+                    g["skills"]["(none)"] += 1  # changed later if a Skill call follows
             elif e[0] == "tool" and e[1] == "Skill" and cur:
                 g = need[cur]
                 name = e[2].get("skill") or "?"
-                if g["skills"].get("（無）"):
-                    g["skills"]["（無）"] -= 1
+                if g["skills"].get("(none)"):
+                    g["skills"]["(none)"] -= 1
                 g["skills"][name] += 1
             elif e[0] == "tool" and e[1] == "Bash":
                 for a in norm_actions(e[2].get("command", "")):
@@ -223,57 +225,57 @@ def mine(tdir):
     cases = eval_cases()
     for r in needs:
         r["skills"] = {k: v for k, v in sorted(r["skills"].items(), key=lambda x: -x[1]) if v}
-        r["case"] = cases.get(r["key"])  # 「當時沒接住」與「現在有沒有收進評測」是兩件事，對照另一個來源
+        r["case"] = cases.get(r["key"])  # "not caught then" and "in the evaluation set now" are different things; check the other source
     return {"human_sessions": human_n, "skipped_sessions": skipped,
             "needs": needs, "failures": keep(fail, MIN_FAIL), "actions": keep(act, MIN_ACT)[:15]}
 
 
-# ---------- 輸出 ----------
+# ---------- output ----------
 
 def report(m):
-    out = [f"# 經驗採礦（{m['human_sessions']} 個人類 session；略過 {m['skipped_sessions']} 個 headless／自動 session）",
-           f"門檻：同一件事至少 {MIN_NEED} 次（動作 {MIN_ACT} 次）、橫跨至少 {MIN_SESS} 個 session。", ""]
-    out.append("## 需求：使用者重複說的話")
+    out = [f"# Experience mining ({m['human_sessions']} human sessions; skipped {m['skipped_sessions']} headless or automatic ones)",
+           f"Threshold: the same thing at least {MIN_NEED} times ({MIN_ACT} for actions), across at least {MIN_SESS} sessions.", ""]
+    out.append("## Needs: what the user keeps saying")
     for i, r in enumerate(m["needs"], 1):
-        who = "（系統送出）" if r["meta"] else ""
-        sk = "、".join(f"{k}×{v}" for k, v in r["skills"].items()) or "（無）"
-        now = f"  ｜現在：已收進案例集 {r['case'][0]}（{r['case'][1]}）" if r.get("case") else "  ｜現在：**沒有任何案例**"
-        out.append(f"  N{i}  {r['n']} 次／{len(r['sessions'])} session  「{r['text'][:80]}」{who}  當時載入：{sk}{now}")
+        who = " (sent by the system)" if r["meta"] else ""
+        sk = ", ".join(f"{k} ×{v}" for k, v in r["skills"].items()) or "(none)"
+        now = f" | now: in the case set as {r['case'][0]} ({r['case'][1]})" if r.get("case") else " | now: **no case at all**"
+        out.append(f"  N{i}  {r['n']} times in {len(r['sessions'])} sessions  \"{r['text'][:80]}\"{who}  loaded then: {sk}{now}")
     if not m["needs"]:
-        out.append("  （沒有達到門檻的）")
-    out.append("  → 大多被同一個 skill 接住的是**覆蓋**；接著什麼都沒載入的才是**缺口**。")
-    out.append("    同一個需求的不同說法湊滿 3 條，才夠做一個候選：mine.py seed <名稱> --from N1 --from N2 --from N3")
-    out += ["", "## 失敗：反覆撞到的錯誤"]
+        out.append("  (nothing reached the threshold)")
+    out.append("  → Mostly caught by the same skill means **covered**. Nothing loaded afterwards is a **gap**.")
+    out.append("    A candidate needs 3 different wordings of the same need: mine.py seed <name> --from N1 --from N2 --from N3")
+    out += ["", "## Failures: errors hit again and again"]
     for i, r in enumerate(m["failures"], 1):
-        out.append(f"  F{i}  {r['n']} 次／{len(r['sessions'])} session  {r['sample'][:120]}")
+        out.append(f"  F{i}  {r['n']} times in {len(r['sessions'])} sessions  {r['sample'][:120]}")
     if not m["failures"]:
-        out.append("  （沒有達到門檻的）")
-    out.append("  → 先問是判定條件錯（G0001）還是真的錯；真的錯、下次還會撞，就寫 lesson（se-epiphany）。")
-    out += ["", "## 動作：agent 反覆手動做的事"]
+        out.append("  (nothing reached the threshold)")
+    out.append("  → First ask whether the check is wrong (G0001) or the thing itself. If it is a real error that will come back, write a lesson (se-epiphany).")
+    out += ["", "## Actions: what the agent keeps doing by hand"]
     for i, r in enumerate(m["actions"], 1):
-        out.append(f"  A{i}  {r['n']} 次／{len(r['sessions'])} session  {r['key']}")
+        out.append(f"  A{i}  {r['n']} times in {len(r['sessions'])} sessions  {r['key']}")
     if not m["actions"]:
-        out.append("  （沒有達到門檻的）")
-    out.append("  → **先驗證它背後的信念**（這件事真的需要做嗎？用哪個獨立來源確認？），")
-    out.append("    成立才考慮做成 hook 或工具；不成立就是迷信，寫 lesson 把它停掉。")
+        out.append("  (nothing reached the threshold)")
+    out.append("  → **First verify the belief behind it** (does this really have to be done, and which independent source confirms it?).")
+    out.append("    If it holds, consider a hook or a tool. If not, it is superstition: write a lesson and stop it.")
     return "\n".join(out)
 
 
 def seed(name, ids, m):
     if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", name):
-        print("[mine] skill 名稱只能用小寫英數與 -")
+        print("[mine] A skill name may contain only lowercase letters, digits and -")
         return 2
     picks = []
     for i in ids:
         if not 1 <= i <= len(m["needs"]):
-            print(f"[mine] 沒有 N{i}（需求礦脈共 {len(m['needs'])} 條）")
+            print(f"[mine] There is no N{i} (the needs vein has {len(m['needs'])} entries)")
             return 2
         picks.append(m["needs"][i - 1])
     distinct = {r["key"]: r for r in picks}
     d = CLAUDE / "skill-candidates" / name
     cases = d / "evals" / "trigger-cases.md"
     have = set()
-    if cases.exists():  # 候選已經在（se-acquire 先寫了 SKILL.md）→ 只補還沒收錄的說法
+    if cases.exists():  # the candidate exists (se-acquire wrote SKILL.md first): add only wordings that are not there yet
         for line in cases.read_text(encoding="utf-8").splitlines():
             cells = [c.strip() for c in line.strip().strip("|").split("|")]
             if len(cells) >= 3 and re.fullmatch(r"\d+", cells[0]):
@@ -281,38 +283,38 @@ def seed(name, ids, m):
     have.discard(None)
     total = have | set(distinct)
     new = [r for k, r in distinct.items() if k not in have]
-    if not cases.exists() and len(total) < 3:  # 從零播種：湊不滿 3 種說法就還不值得成為能力
-        print(f"[mine] 不同說法只有 {len(total)} 條——升級閘要 3 條獨立來源。再找幾種說法，或等它再出現。")
+    if not cases.exists() and len(total) < 3:  # seeding from nothing: with fewer than 3 wordings it is not worth becoming an ability yet
+        print(f"[mine] Only {len(total)} different wordings. The promotion gate needs 3 independent ones. Find more, or wait until it comes up again.")
         return 2
     if not new:
-        print("[mine] 這些說法都已經收錄了")
+        print("[mine] These wordings are all recorded already")
         return 0
     (d / "evals").mkdir(parents=True, exist_ok=True)
     if not (d / "SKILL.md").exists():
         (d / "SKILL.md").write_text(
-            # description 刻意只寫 TODO：太短過不了升級閘的 SCAN，沒寫完就升不上去
+            # the description is only TODO on purpose: too short for the SCAN gate, so an unfinished skill cannot be promoted
             f"---\nname: {name}\ndescription: TODO\nvalidated:\n---\n\n# TODO\n\n"
-            "由 mine.py 從真實 session 播種。description 寫給模型看：做什麼、什麼時候用、什麼時候不是這個。\n"
-            "`validated` 要等這套做法實際用過並成功才填。\n",
+            "Seeded by mine.py from real sessions. Write the description for the model: what it does, when to use it, when not to.\n"
+            "Fill in `validated` only after the method was really used and worked.\n",
             encoding="utf-8")
     if not cases.exists():
-        cases.write_text("# 觸發案例（原話逐字取自逐字紀錄）\n\n| # | 使用者說的話 | 來源 |\n|---|---|---|\n",
+        cases.write_text("# Trigger cases (word for word from the transcripts)\n\n| # | What the user said | Source |\n|---|---|---|\n",
                          encoding="utf-8")
     start = len(have) + 1
     with open(cases, "a", encoding="utf-8") as f:
         for i, r in enumerate(new, start):
-            f.write(f"| {i} | {r['text'].replace('|', '／')} | `session-trace` |\n")
-        f.write("\n" + "\n".join(f"<!-- {i}：mine.py 播種，{r['n']} 次，session {', '.join(r['sessions'])} -->"
+            f.write(f"| {i} | {r['text'].replace('|', '/')} | `session-trace` |\n")
+        f.write("\n" + "\n".join(f"<!-- {i}: seeded by mine.py, {r['n']} times, session {', '.join(r['sessions'])} -->"
                                  for i, r in enumerate(new, start)) + "\n")
-    short = "" if len(total) >= 3 else f"——還差 {3 - len(total)} 種說法才過得了升級閘"
-    print(f"[mine] {d}：新增 {len(new)} 條不同說法（共 {len(total)} 條{short}）。"
-          "SKILL.md 本體要自己寫，實際用過之後填 validated，再跑 promote_skill.py。")
+    short = "" if len(total) >= 3 else f"; {3 - len(total)} more needed to pass the promotion gate"
+    print(f"[mine] {d}: added {len(new)} different wordings ({len(total)} in total{short}). "
+          "Write the body of SKILL.md yourself, fill in validated after real use, then run promote_skill.py.")
     return 0
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="經驗採礦")
-    ap.add_argument("--transcripts", help="逐字紀錄目錄（預設：本專案在 ~/.claude/projects 下的那個）")
+    ap = argparse.ArgumentParser(description="Experience mining")
+    ap.add_argument("--transcripts", help="transcript directory (default: this project's directory under ~/.claude/projects)")
     ap.add_argument("--json", action="store_true")
     sub = ap.add_subparsers(dest="cmd")
     sd = sub.add_parser("seed")
@@ -321,7 +323,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     tdir = Path(a.transcripts) if a.transcripts else transcripts_dir(project_root())
     if not tdir.is_dir():
-        print(f"[mine] 找不到逐字紀錄：{tdir}")
+        print(f"[mine] Cannot find transcripts: {tdir}")
         return 2
     m = mine(tdir)
     if a.cmd == "seed":

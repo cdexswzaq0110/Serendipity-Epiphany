@@ -1,140 +1,140 @@
 # Runbook
 
-用法在這裡。結構定義在 [WORKFLOW.md](WORKFLOW.md)，派發語彙在 [EXECUTION_MODEL.md](EXECUTION_MODEL.md)，不重述。
+How to use the setup. The structure is defined in [WORKFLOW.md](WORKFLOW.md) and the dispatch vocabulary in [EXECUTION_MODEL.md](EXECUTION_MODEL.md). Neither is repeated here.
 
-## 開工前只問一句
+## Ask one question before starting
 
-**「做完長什麼樣」，你現在講得出來嗎？**
+**Can you say now what it looks like when it is done?**
 
-| 答案 | 走 |
+| Answer | Take |
 |---|---|
-| 講得出來，而且很小 | [A：直接做](#a直接做) |
-| 講得出來，是一個功能 | [B：規劃一輪](#b規劃一輪) |
-| **講不出來** | [C：先撥霧](#c先撥霧) |
-| 講得出來，但不確定**值不值得做** | [D：先蒐證](#d先蒐證) |
+| Yes, and it is small | [A: Just do it](#a-just-do-it) |
+| Yes, and it is a feature | [B: Plan a round](#b-plan-a-round) |
+| **No** | [C: Clear the fog first](#c-clear-the-fog-first) |
+| Yes, but unsure whether it is **worth doing** | [D: Gather evidence first](#d-gather-evidence-first) |
 
 ---
 
-## A：直接做
+## A: Just do it
 
 ```
-開分支 → 爬最小實作階梯 → 做最小可動的東西 → 跑起來看 → 打掉或往下
+branch → climb the minimal implementation ladder → build the smallest thing that works → run it and look → tear down or go on
 ```
 
-**不能省的只有三件**：先開分支、回不了頭的決策寫 ADR（要過三條件閘）、收尾判斷有沒有 Lesson。
+**Only three things may not be skipped:** branch first, write an ADR for a decision you cannot reverse (it must pass the three-condition gate), and decide at the end whether there is a lesson.
 
-其他全部不用：規劃、切片、覆蓋率、文件。
+Nothing else is needed: no planning, slicing, coverage or documents.
 
-**離開這條路的訊號**：你開始記不住做過哪些決定，或東西要交給別人。
+**Signs that you should leave this path:** you no longer remember which decisions you made, or the work will be handed to someone else.
 
 ---
 
-## B：規劃一輪
+## B: Plan a round
 
-`▸` = 一個 Process 邊界。
+`▸` marks a Process boundary.
 
-### ▸ 1 — 探索到切片（**不能中斷**）
+### ▸ 1 - From exploration to slices (**do not interrupt**)
 
-載入 `se-design`，一口氣走完。
+Load `se-design` and go all the way through.
 
-兩個最常被跳過、但決定後面順不順的：
+Two steps are skipped most often, and they decide how smoothly the rest goes:
 
-| 步驟 | 規則 |
+| Step | Rule |
 |---|---|
-| **定接縫** | 沿用既有 > 新開；用**能觀測到行為的最高**接縫；越少越好（理想 1 個）。**先確認再寫第一個測試** |
-| **切片** | 縱切穿過所有層。四判準：完整、可獨立驗證、**塞得進一個新 Process**、接縫已定 |
+| **Set the seams** | Reuse before opening new ones. Use the **highest seam where the behaviour can be observed**. Fewer is better (ideally one). **Confirm before writing the first test** |
+| **Slice** | Cut vertically through every layer. Four criteria: complete, independently verifiable, **fits in a new Process**, seams settled |
 
-改共用型別這種爆炸半徑大的 → 不要硬塞成一片，走 expand → migrate 分批 → contract。
+For a change with a large blast radius, such as a shared type, do not force it into one slice. Go expand → migrate in batches → contract.
 
-拆完 Process 用 `se-scheduling` 建 Ready Queue：**最大化初始 Ready Processes**，只有真依賴才建 `Depends on`，寫入衝突標成鎖不標成依賴。
+After slicing, use `se-scheduling` to build the ready queue. **Maximize the initially ready Processes,** create `Depends on` only for real dependencies, and mark write conflicts as locks.
 
-### ▸ 2..N — 每個 Process 一段工作
+### ▸ 2..N - One piece of work per Process
 
 ```
-新 context → 讀這片的計畫 → 爬最小實作階梯 → 在已確認接縫寫測試 → 跑 → commit
+new context → read this slice's plan → climb the ladder → write tests at the agreed seam → run → commit
 ```
 
-### ▸ 收尾
+### ▸ Finish
 
-`se-spec-review` → 規格全過後 `se-quality-review` → `se-branch-lifecycle`；只有產生下一輪會再用到的領悟才用 `se-epiphany` 留 Lesson。
+`se-spec-review`, then `se-quality-review` once the spec fully passes, then `se-branch-lifecycle`. Use `se-epiphany` to leave a lesson only if the next round will need it.
 
-**兩軸不合併看**：Standards 與 Spec 分開報、不排名。「規範全過但做錯東西」是最貴的失敗，合併就看不見。
+**Do not merge the two axes.** Report Standards and Spec separately, without ranking. "Follows every standard but builds the wrong thing" is the most expensive failure, and merging hides it.
 
 ---
 
-## C：先撥霧
+## C: Clear the fog first
 
-`se-discovery`。**只產決策，不產交付物。**
+`se-discovery`. **It produces decisions, not deliverables.**
 
 ```
-▸ 1     命名終點 → 廣度掃描 → 建決策節點 → 連依賴 → 派 Thread Pool 蒐證 → 停
-▸ 2..N  一個 Process 解一個 → 寫答案 → 更新地圖
-▸ 清楚了 交棒 se-design
+▸ 1     name the destination → scan broadly → create decision nodes → link dependencies → gather evidence with a thread pool → stop
+▸ 2..N  one Process resolves one node → write the answer → update the map
+▸ Clear now? Hand over to se-design
 ```
 
-**兩個最容易搞錯的**：
+**The two easiest mistakes:**
 
-1. 把霧預先切成 ticket 大小。判準是「現在能不能把問題**講精準**」，不是能不能回答。
-2. 一個 Process 想解好幾個。狀態活在地圖裡，不活在 context 裡。
+1. Cutting the fog into ticket-sized pieces too early. The test is "can the question be **stated precisely** now?", not whether it can be answered.
+2. Resolving several nodes in one Process. State lives in the map, not in the context.
 
-**想直接動手的衝動 = 已走到地圖邊界、該交棒**，不是可以加速。
+**The urge to start building means you have reached the edge of the map and should hand over.** It is not permission to speed up.
 
-> 這是最重的流程。握得住的功能走 B 就好。
+> This is the heaviest workflow. For a feature you can get your hands around, use B.
 
 ---
 
-## D：先蒐證
+## D: Gather evidence first
 
-`se-feasibility`。**只產評估報告，不產規格也不改程式。**
+`se-feasibility`. **It produces only an assessment, with no specs and no code changes.**
 
-適合：新技術、外部依賴、成本敏感、時程壓力、或你自己也不確定做不做得出來。
+It suits new technology, external dependencies, cost sensitivity, schedule pressure, or when you are not sure it can be done.
 
-產出結論用機率區間（不給假精確的百分比），並明確允許「無法評估」。報告完問你：維持方案／縮小範圍／補驗證／停止。
+The conclusion uses probability bands, with no falsely precise percentages, and explicitly allows "cannot be assessed". The report ends by asking whether to keep the plan, reduce scope, verify more or stop.
 
 ---
 
-## 卡住時查這裡
+## When stuck, look here
 
-| 情況 | 動作 |
+| Situation | Action |
 |---|---|
-| 這個要求可能有兩種讀法 | 只問會改變產出的缺口（上限 3 個），其餘宣告假設往下做 |
-| 一個想法要先被戳破再投入 | `se-clarify` 施壓模式：收斂成最缺的證據＋今天第一步＋可信度 |
-| 答案在**人**身上 | `se-clarify` 問卷模式，別自己猜 |
-| 講不出「做完長什麼樣」 | `se-discovery`，別開工 |
-| 「該長什麼樣」爭不出來 | 做丟棄式原型；決策折回真碼，原型丟掉 |
-| 一片塞不進一個 Process | 切太粗，回去重切 |
-| 要在計畫外的位置寫測試 | 那是新接縫，先確認 |
-| 規劃逼近 ~120k | 寫下結論、開新 Process |
-| **你要寫的檔案**上有不認得的變更 | **停**，問人（race condition）；落在旁邊檔案的原樣保留、繼續做。剛從中斷恢復的話先跑 `checkpoint.py resume`——它分得出哪些是上一段自己留下的 |
-| 上一段被中斷（用量上限、斷線、當機）／開工看到 `[斷點]` | `se-resume`：先對照現實再續跑，不照對話摘要往下做 |
-| 兩個 Process 互相等對方 | deadlock：拆依賴或合併成一個 |
-| 某個 Process 永遠排不到 | starvation：拆小它的寫入範圍 |
-| 同一個 bug 修第三次 | 停止改 code，命名可能錯的那個假設，**寫 Lesson** |
-| 想開 ADR | 三條件缺一就不寫 |
+| The request may be read two ways | Ask only about gaps that would change the output (at most 3). State your other assumptions and carry on |
+| An idea should be challenged before investing | `se-clarify` pressure test: converge on the most missing evidence, the first step today, and confidence |
+| The answer is with a **person** | `se-clarify` questionnaire. Do not guess |
+| Nobody can say what done looks like | `se-discovery`. Do not start building |
+| "What should it look like?" cannot be settled by argument | Build a throwaway prototype. Fold the decision back into real code and discard the prototype |
+| A slice does not fit in one Process | Cut too coarsely. Cut again |
+| You want to write a test somewhere not in the plan | That is a new seam. Confirm it first |
+| Planning approaches about 120k tokens | Write down the conclusions and start a new Process |
+| **A file you are about to write** has unrecognized changes | **Stop** and ask (race condition). Leave unrecognized changes in other files as they are and continue. If you just recovered from an interruption, run `checkpoint.py resume` first; it can tell which ones the previous stretch left |
+| The last stretch was interrupted (usage limit, disconnect, crash), or `[checkpoint]` appears at the start | `se-resume`: compare with reality before resuming. Do not just follow the conversation summary |
+| Two Processes wait for each other | Deadlock: split the dependency or merge them |
+| A Process never gets to run | Starvation: shrink its write scope |
+| Third attempt at the same bug | Stop changing code, name the assumption that may be wrong, and **write a lesson** |
+| You want to write an ADR | If any of the three conditions is missing, do not |
 
-**ADR 三條件**：難以逆轉 ∧ 沒有背景會困惑 ∧ 真實取捨的結果。ADR 的價值來自稀有。
+**Three conditions for an ADR:** hard to reverse ∧ confusing without the background ∧ the result of a real trade-off. An ADR is valuable because it is rare.
 
-## 別做這些
+## Do not do these
 
-| 反模式 | 改成 |
+| Anti-pattern | Instead |
 |---|---|
-| 一個 Process 從規劃做到實作完 | 邊界斷開，切片各自新 Process |
-| 為了看起來專業而派 Thread | 不需要隔離就 Coroutine |
-| 跳過接縫確認直接寫測試 | 接縫是規劃階段的產出 |
-| 橫切（先做完 schema 層再做 API 層） | 縱切，每片穿過所有層 |
-| 依編號或「可能會衝突」建 `Depends on` | 那是鎖不是依賴 |
-| 驗證時 grep 一下就說通過 | 跑真正的指令，讀真正的輸出 |
-| 兩個 Worker 結果矛盾就取平均 | 顯式解決，或升級 Supervisor |
-| 為顯而易見的選擇開 ADR | 三條件缺一不寫 |
-| 預載整個 skill 庫求「完整」 | 只載當前步驟要的 |
-| 小改動也跑完整規劃 | 走 A |
-| 兩軸 review 合成一份排名 | 分開報，不排名 |
-| 一次丟三個決策給人 | GIL：一次一個 |
-| 做完就結束，什麼都沒留下 | `se-epiphany` |
+| One Process from planning through implementation | Break at the boundary; a new Process for each slice |
+| Sending a Thread to look professional | No isolation needed means a Coroutine |
+| Writing tests without confirming the seam | The seam is an output of planning |
+| Cutting horizontally (all the schema first, then the API) | Cut vertically, each slice through every layer |
+| Creating `Depends on` from numbering or "might conflict" | That is a lock, not a dependency |
+| Grepping once and calling it verified | Run the real command and read the real output |
+| Averaging two Workers' contradictory results | Resolve it explicitly, or escalate to the Supervisor |
+| Writing an ADR for an obvious choice | If any of the three conditions is missing, do not |
+| Preloading the whole skill library for "completeness" | Load only what the current step needs |
+| Full planning for a small change | Use A |
+| Merging the two review axes into one ranking | Report separately, without ranking |
+| Handing a person three decisions at once | The GIL: one at a time |
+| Finishing and leaving nothing behind | `se-epiphany` |
 
-## ⚠ 尚未實測校準
+## ⚠ Not yet calibrated by measurement
 
-- 切片大小判準（「塞得進一個 Process」）是估的
-- 預算形狀（子任務數 × 2 次派發 ＋ 5 次 Supervisor 諮詢）是借來的，未在本地校準
+- The size of a slice ("fits in one Process") is an estimate.
+- The shape of the budget (subtasks × 2 dispatches + 5 Supervisor consultations) is borrowed and has not been calibrated here.
 
-跑完第一輪回來改這份檔。它本來就該被實戰改寫——只有產生下一輪會再用到的領悟才寫 Lesson。
+After your first round, come back and edit this file. It is meant to be rewritten by practice. Write a lesson only when the next round will need it.

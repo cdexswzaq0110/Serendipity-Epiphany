@@ -2,7 +2,7 @@
 id: L0002
 date: 2026-08-31
 outcome: useful
-tags: [hooks, windows, 確定性, gate]
+tags: [hooks, windows, determinism, gate]
 anchors:
   - .claude/hooks/
   - .claude/settings.json
@@ -12,44 +12,44 @@ source: self-observed   # self-observed | user-stated | external
 hits: 1
 ---
 
-# Gate 的預設失敗模式是「靜默放行」，所以要先證明它會擋
+# A gate fails by silently letting things through, so prove that it blocks first
 
-> 2026-11-17 更新：現行 hooks 已改為 Python，入口與測試見 `.claude/hooks/*.py`、`tests/test_hooks.py`；下文 Bash 內容保留為當時事件證據。
+> Update 2026-11-17: the hooks are now Python. For entry points and tests see `.claude/hooks/*.py` and `tests/test_hooks.py`. The Bash details below are kept as evidence of the event.
 
-## 觸發情境
+## When this applies
 
-把一條自然語言規則機械化成 hook（或任何形式的 gate），尤其是在 Windows 上。
+You turn a natural-language rule into a hook (or any kind of gate), especially on Windows.
 
-## 領悟
+## Lesson
 
-**gate 寫錯的時候不會報錯，它會放行。**
+**A gate that is written wrongly does not raise an error. It lets everything through.**
 
-Claude Code 的 hook：路徑錯、腳本 spawn 失敗、退出碼用錯——全部都只產生 non-blocking error，動作照樣執行。【已確認：官方 hooks 文件，只有 exit 2 會 block，其他非零碼「the action proceeds」】
+With Claude Code hooks, a wrong path, a script that fails to spawn or a wrong exit code all produce only a non-blocking error, and the action still runs. [confirmed: official hooks documentation; only exit 2 blocks, and for other non-zero codes "the action proceeds"]
 
-這跟一般程式相反。一般程式壞掉會停，gate 壞掉會**假裝在保護你**。所以 gate 的驗收條件不是「裝好了」，是**「它在該擋的時候真的擋了」**——必須有一次紅燈，才能相信它的綠燈。
+This is the opposite of ordinary programs. A broken program stops. A broken gate **pretends to protect you**. So the acceptance criterion for a gate is not "it is installed" but **"it really blocked when it should"**. You must see it turn red once before you can trust its green.
 
-Windows 上有兩個具體的坑，兩個都會讓 gate 靜默失效：
+Two specific traps on Windows make a gate fail silently:
 
-1. **exec form（帶 `args`）要求 `command` 是真正的 `.exe`。** 直接指向 `.sh` 會 spawn 失敗。【已確認：官方文件】
-2. **`bash` 在 Windows PATH 上解析到 `C:\Windows\system32\bash.exe`，那是 WSL launcher，不是 Git Bash。**【已確認：2026-08-31 本機 `Get-Command bash`】WSL 沒裝就直接失敗；裝了的話腳本會在另一個檔案系統語意下跑，git 狀態未必對得上。
+1. **exec form (with `args`) requires `command` to be a real `.exe`.** Pointing it at a `.sh` fails to spawn. [confirmed: official documentation]
+2. **`bash` on the Windows PATH resolves to `C:\Windows\system32\bash.exe`, the WSL launcher, not Git Bash.** [confirmed: `Get-Command bash` on this machine, 2026-08-31] Without WSL it fails outright. With WSL the script runs with different file system semantics, and git state may not match.
 
-正確寫法是 shell form：`"shell": "bash"` ＋ `"command": "bash \"${CLAUDE_PROJECT_DIR}/.claude/hooks/x.sh\""`。此時 `bash` 由 Claude Code 選定的 Git Bash 解析（`/usr/bin/bash`），Windows 路徑當成參數傳入，正反斜線都可用。【已確認：兩種路徑形式實測 exit 0】
+The right form is shell form: `"shell": "bash"` + `"command": "bash \"${CLAUDE_PROJECT_DIR}/.claude/hooks/x.sh\""`. Then `bash` is resolved to the Git Bash chosen by Claude Code (`/usr/bin/bash`), the Windows path is passed as an argument, and both kinds of slash work. [confirmed: both path forms tested, exit 0]
 
-## 為什麼會撞到
+## Why it happened
 
-外部提供的規劃文件把 hook 設定寫成 exec form，並在風險表把「路徑錯導致 gate 靜默失效」列為最高風險——**然後它自己的設定就是那個 bug**，因為那份規劃預設環境是 Linux/WSL。
+A planning document from outside wrote the hook settings in exec form. Its risk table listed "a wrong path makes the gate fail silently" as the highest risk, **and its own settings were exactly that bug**, because the plan assumed Linux or WSL.
 
-錯的不是它不懂 hook，是**沒有人在目標平台上跑過**。一份沒跑過的設定，讀起來跟跑得起來的設定長得一模一樣。
+The mistake was not a lack of knowledge about hooks. **Nobody had run it on the target platform.** Settings that were never run look exactly like settings that work.
 
-## 下次怎麼做
+## Next time
 
-1. **先寫關掉的測試**：gate 裝好後，第一件事是製造一次違規，確認 exit code 是 2。沒看過紅燈就不算裝好。
-2. **腳本自己判定，不完全依賴 settings.json 的 `if`**：`guard-critical.sh` 自己 grep 指令內容，`if` 只是省一次 spawn。設定層失效時腳本仍守得住。
-3. **判定要錨在指令位置**：`echo git reset --hard is dangerous` 不該被擋。用 `("command":"|&&|;|\|)git[[:space:]]+…` 錨定，比裸關鍵字少一整類誤判。【已確認：13/13 判定案例】
-4. **第一版跑 warn（exit 1）**：看它擋了什麼、擋得對不對，再改 block。攔截次數本身就是那條規則的失敗證據——正好補 `ABLATION.md` 的「未登記」。
+1. **Write the test that turns it red first.** After installing a gate, cause one violation and confirm that the exit code is 2. If you have not seen it red, it is not installed.
+2. **Let the script decide by itself, and do not depend entirely on `if` in settings.json.** `guard-critical.sh` greps the command itself; `if` only saves a spawn. The script still holds when the settings layer fails.
+3. **Anchor the match to a command position.** `echo git reset --hard is dangerous` must not be blocked. Anchoring with `("command":"|&&|;|\|)git[[:space:]]+…` avoids a whole class of false positives compared with a bare keyword. [confirmed: 13/13 decision cases]
+4. **Run the first version as warn (exit 1).** See what it stops and whether it is right, then switch to block. The number of times it fires is itself failure evidence for the rule, which fills in "not registered" in `ABLATION.md`.
 
-## 失效條件
+## Invalid when
 
-- Claude Code 改變 hook 的退出碼語意，或 exec form 在 Windows 上支援 `.sh`——本則的技術細節要重驗。
-- 專案改在 Linux/macOS 為主的環境開發——第 1、4 點仍成立，Windows 兩個坑不再適用。
-- 若未來 hook 設定支援 schema 驗證或安裝時自測，第 1 點該被那個機制取代。
+- Claude Code changes the meaning of hook exit codes, or exec form supports `.sh` on Windows. Then recheck the technical details.
+- Development moves mainly to Linux or macOS. Points 1 and 4 still hold, and the two Windows traps no longer apply.
+- Hook settings gain schema validation or a self-test at install time. Then that mechanism replaces point 1.

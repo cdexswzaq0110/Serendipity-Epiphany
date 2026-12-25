@@ -1,98 +1,108 @@
-# 資料契約、切分與 EDA
+# Data Contract, Split and EDA
 
-Gate 1 的細節。**這一階段做錯，後面所有分數都沒有意義。**
+Details for Gate 1. **If this stage is wrong, no later score means anything.**
 
 ---
 
-## 1. 資料盤點
+## 1. Take stock of the data
 
-- 記錄來源系統、抽取時間、查詢版本、授權與負責人。
-- 計算 row/column 數、主鍵唯一性、target 缺失、資料期間與 SHA-256。
-- 建立 data dictionary：欄位型別、單位、允許值、**產生時間**與業務意義。
-- 標記 ID、target、時間、group、敏感欄位、**推論時不可用欄位**。
+- Record the source system, extraction time, query version, licence and owner.
+- Compute row and column counts, primary key uniqueness, missing targets, the data period and a SHA-256.
+- Build a data dictionary: type, unit, allowed values, **when the value is created** and business meaning.
+- Mark IDs, target, time, group, sensitive columns and **columns unavailable at inference**.
 
-## 2. Data Contract
+## 2. Data contract
 
-| 契約欄位 | 範例 | 驗證方式 |
+| Contract item | Example | How to check |
 |---|---|---|
-| row grain | 每列是一筆已完成交易 | 主鍵與重複列檢查 |
-| target | 成交後才知道的 SalePrice | train 必須非空且合法 |
-| prediction time | 掛牌當下 | **移除成交後才產生的欄位** |
-| event time | 交易日期 | 切分與延遲標籤檢查 |
-| group | customer_id / device_id | 同 group 不跨 train/valid |
-| schema version | v1.2 | 欄位、dtype、range diff |
+| Row grain | One row per completed transaction | Primary key and duplicate checks |
+| Target | SalePrice, known only after the sale | Must be non-empty and valid in train |
+| Prediction time | The moment of listing | **Remove columns created after the sale** |
+| Event time | Transaction date | Check split and label delay |
+| Group | customer_id / device_id | The same group never spans train and valid |
+| Schema version | v1.2 | Diff of columns, dtypes and ranges |
 
-Schema 驗證要涵蓋：欄位集合、dtype、range、nullable、unique、category policy。
+Schema validation covers the set of columns, dtype, range, nullable, unique and category policy.
 
-**資料版本**：小型專案先用 `SHA-256 + row count + extract timestamp`；團隊或大資料再加 DVC / LakeFS / feature store。**不要為工具而工具。**
-
----
-
-## 3. Split SOP
-
-**在看模型以前先固定驗證設計。**
-
-1. 先決定 split unit、時間界線與 group，**再**做 EDA 與特徵統計。
-2. 保存 fold assignment，所有候選模型使用同一份切分。
-3. 小資料優先 5-fold；variance 高時重複 2–3 seeds，但控制成本。
-4. 建立 OOF：每列都由沒看過它的 fold model 預測。
-5. 另保留 frozen holdout，或用 nested CV 評估完整的模型選擇流程。
-
-### 硬規則
-
-Imputer · scaler · encoder · feature selection · target encoding · PCA · rare pooling · outlier threshold —— **全部在 training fold fit**。
-
-### Target encoding 特別注意
-
-只能在 training fold 內計算再套到 validation；**training row 的編碼需要 OOF 或 leave-one-out + smoothing**。全資料 target mean encoding 是典型 leakage。
-
-**Gate 2A**：可用程式重建相同 folds；每列 validation 次數符合預期；group/time/leakage 單元測試通過。
+**Data versioning:** for a small project, start with `SHA-256 + row count + extract timestamp`. Add DVC, LakeFS or a feature store for a team or large data. **Do not adopt a tool for the tool's sake.**
 
 ---
 
-## 4. EDA：每一個圖都要導向一個決策
+## 3. Split procedure
 
-| 圖／分析 | 要回答的問題 | 可能決策 |
+**Fix the validation design before looking at models.**
+
+1. Decide the split unit, time boundary and group, **then** do EDA and feature statistics.
+2. Save the fold assignment. Every candidate model uses the same split.
+3. For small data, prefer 5 folds. If variance is high, repeat with 2-3 seeds, but control the cost.
+4. Build OOF: every row is predicted by a fold model that never saw it.
+5. Also keep a frozen holdout, or use nested CV to evaluate the whole model selection process.
+
+### Which split fits?
+
+| Situation | Split |
+|---|---|
+| Independent rows, regression | KFold (bin the target if it is very skewed) |
+| Independent rows, classification | StratifiedKFold |
+| Several rows per customer, device or patient | GroupKFold, or StratifiedGroupKFold for imbalanced classes |
+| Predicting the future | Rolling or expanding time split, with a gap if labels arrive late. **Never shuffle** |
+| Final validation | Frozen holdout or nested CV |
+
+### Hard rule
+
+Imputer, scaler, encoder, feature selection, target encoding, PCA, rare pooling, outlier threshold: **fit all of them on the training fold only.**
+
+### Take care with target encoding
+
+Compute it only inside the training fold, then apply it to validation. **Encoding the training rows themselves needs OOF, or leave-one-out with smoothing.** Target mean encoding on the full data is textbook leakage.
+
+**Gate 2A:** code can rebuild the same folds; each row is validated the expected number of times; group, time and leakage unit tests pass.
+
+---
+
+## 4. EDA: every plot leads to a decision
+
+| Plot or analysis | Question | Possible decision |
 |---|---|---|
-| Target histogram / ECDF | 偏態、長尾、零值、class balance？ | log/Box-Cox、metric、stratification、class weight |
-| Missing bar + heatmap | 缺失是沒有設施、未知，還是流程問題？ | None/0、indicator、group median、資料修復 |
-| Numeric distribution | 極端值、截尾、量綱、非線性？ | log1p、winsorize、robust scaler、tree |
-| Category frequency | 高基數、稀有類、拼字、新類別？ | pool rare、one-hot、native categorical |
-| Feature vs target | 單調性、交互作用、異常點？ | interaction、transform、殘差分析 |
-| Correlation / redundancy | 共線性與重複訊號？ | regularization、刪除重複特徵 |
-| Train/valid/test drift | 缺失率、分布、類別比例是否改變？ | 重切資料、sample weighting、監控 |
-| Segment metric | 哪個區域、價位、客群最差？ | 新特徵、分群模型、風險揭露 |
+| Target histogram / ECDF | Skew, long tail, zeros, class balance? | log/Box-Cox, metric, stratification, class weight |
+| Missing bar + heatmap | Does missing mean no facility, unknown or a process problem? | None/0, indicator, group median, fix the data |
+| Numeric distribution | Extremes, truncation, scale, non-linearity? | log1p, winsorize, robust scaler, tree |
+| Category frequency | High cardinality, rare classes, typos, new classes? | Pool rare, one-hot, native categorical |
+| Feature vs target | Monotonic, interactions, anomalies? | Interaction, transform, residual analysis |
+| Correlation / redundancy | Collinearity and repeated signal? | Regularization, drop duplicates |
+| Train/valid/test drift | Do missing rates, distributions or class ratios change? | Re-split, sample weighting, monitoring |
+| Segment metric | Which region, price band or customer group is worst? | New features, separate models, disclose the risk |
 
-- 每個圖旁寫 **Observation → Hypothesis → Action**，不只寫「有相關」。
-- target 變換要以 metric 與殘差分布證明，不是因為圖比較漂亮。
-- correlation 不代表因果；one-hot 後的重要性也不能直接轉成商業因果。
-- **test 沒有 label 時只能檢查 covariate drift**，不能宣稱 performance 沒有 drift。
+- Next to every plot write **Observation → Hypothesis → Action**, not just "correlated".
+- Justify a target transform with the metric and residuals, not because the plot looks nicer.
+- Correlation is not causality. Importance after one-hot encoding is not a business cause either.
+- **If test has no labels you can check only covariate drift.** You may not claim performance has not drifted.
 
-**Gate 2B**：每個資料問題都有處理決策或明確接受風險；沒有用全資料 target 做特徵選擇後再假裝 CV。
+**Gate 2B:** every data problem has a decision or an explicitly accepted risk. Nobody selected features using the full-data target and then pretended to do CV.
 
 ---
 
-## 5. 清洗：先語意，再數值
+## 5. Cleaning: semantics first, numbers second
 
-### 順序
+### Order
 
 ```
-1 Schema        欄位、dtype、主鍵、target、時間、必要欄位
-2 重複          完全重複 / 主鍵衝突 / 同事件多版本 —— 不要直接 drop_duplicates
-3 型別          郵遞區號、月份、類型代碼即使是數字，也可能該視為 categorical
-4 缺失語意      區分「設施不存在」「有設施但未知」「資料未蒐集」
-5 不可能值      負面積、事件早於出生日期、超出業務邊界
-6 類別正規化    空白、大小寫、拼字、同義詞、未知類別政策
-7 Outlier       先查資料錯誤，再決定保留 / 轉換 / 加權 / robust loss / 排除
+1 Schema              columns, dtype, primary key, target, time, required columns
+2 Duplicates          exact duplicate / key conflict / several versions of one event. Do not just drop_duplicates
+3 Types               postcodes, months and type codes may be categorical even though they are numbers
+4 Meaning of missing  "facility does not exist", "exists but unknown" or "not collected"
+5 Impossible values   negative area, event before birth date, outside business limits
+6 Categories          whitespace, case, typos, synonyms, policy for unknown classes
+7 Outliers            check for data errors first, then keep / transform / weight / robust loss / exclude
 ```
 
-| 問題 | 推薦 | 不推薦 |
+| Problem | Do | Do not |
 |---|---|---|
-| 設施不存在 | categorical=`'None'`；對應數量=0 | 所有 NaN 一律 mean/0 |
-| 一般 numeric 缺失 | training-fold median；必要時加 missing flag | 用全資料 mean |
-| 群組相關 numeric | fold 內 group median → fold global median | 先在全資料聚合 |
-| 未知 category | mode / `Missing` + `handle_unknown` | test 出現新類就失敗 |
-| 極端值 | 查來源、log/robust loss/segment、敏感度分析 | 只因模型分數差就刪 |
-| target outlier | 先定義業務範圍與客觀規則，做含／不含比較 | 根據 test/leaderboard 反推 |
+| Facility does not exist | categorical=`'None'`, matching count = 0 | Fill every NaN with the mean or 0 |
+| Ordinary missing numeric | Training-fold median, with a missing flag if needed | Use the full-data mean |
+| Numeric tied to a group | Group median inside the fold, then the fold's global median | Aggregate on the full data first |
+| Unknown category | Mode or `Missing`, plus `handle_unknown` | Fail when test shows a new class |
+| Extreme values | Check the source; log, robust loss or segment; sensitivity analysis | Delete them just because the score is bad |
+| Target outliers | Define the business scope and objective rules, then compare with and without | Work backwards from test or a leaderboard |
 
-**Gate 2C**：清洗器能處理空值、未見類別、額外/缺少欄位與極端輸入；規則只用 training data fit，且有最小單元測試。
+**Gate 2C:** the cleaner handles nulls, unseen categories, extra or missing columns and extreme input. Rules are fitted only on training data and have minimal unit tests.

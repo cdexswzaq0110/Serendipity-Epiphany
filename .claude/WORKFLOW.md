@@ -1,105 +1,105 @@
-# 開發工作流（結構）
+# Development Workflow (Structure)
 
-這裡定義**誰負責什麼**。實際怎麼跑一輪見 [RUNBOOK.md](RUNBOOK.md)；任務怎麼切、派給誰見 [EXECUTION_MODEL.md](EXECUTION_MODEL.md)。
+This defines **who is responsible for what**. For how a round really runs see [RUNBOOK.md](RUNBOOK.md), and for how work is split and assigned see [EXECUTION_MODEL.md](EXECUTION_MODEL.md).
 
-**這個 配置 不規定流程順序。** 它只保證四件事：常駐約束永遠生效、能力隨叫隨到、需要隔離時有對應的派發單位、每一輪的領悟不會蒸發。
+**This setup does not prescribe the order of a workflow.** It guarantees only four things: standing constraints always apply, capabilities are there when called, a dispatch unit exists when isolation is needed, and the lessons of each round do not evaporate.
 
-## 三層 ＋ 一個帳本
+## Three layers and one ledger
 
-| 層 | 執行模型對應 | 什麼時候作用 | 誰觸發 | 不放什麼 |
+| Layer | In the execution model | When it acts | Triggered by | What does not belong |
 |---|---|---|---|---|
-| `rules/` | **Kernel** | 永遠 | 自動載入 | 方法論 |
-| `skills/` | **Coroutine 庫** | 任務語意命中 | 模型判斷或 `/skill-name` | 不變的鐵律 |
-| `agents/` | **Thread／Process 模板** | 需要隔離 context、權限、平行或第二意見 | 主 Process 委派 | Skills 的知識 |
-| `docs/lessons/` | **持久化儲存** | 跨輪、跨專案 | `se-epiphany` | 這一輪才有意義的暫態 |
+| `rules/` | **Kernel** | Always | Loaded automatically | Methods |
+| `skills/` | **Coroutine library** | When the task matches | The model's judgement or `/skill-name` | Unchanging iron rules |
+| `agents/` | **Thread / Process templates** | When you need isolated context, permissions, parallelism or a second opinion | The main Process delegates | The knowledge held in skills |
+| `docs/lessons/` | **Persistent storage** | Across rounds and projects | `se-epiphany` | Temporary state that matters only this round |
 
-## 三個角色
+## Three roles
 
-| 角色 | 誰 | 做什麼 | 不做什麼 |
+| Role | Who | Does | Does not |
 |---|---|---|---|
-| **Scheduler** | 主 Process（你正在對話的這個） | 規劃、派發、驗證、收斂 | 不自己做 worker 級的工作 |
-| **Supervisor** | 最強模型的唯讀 Thread | 只在**承諾邊界**被諮詢：策略、分解批判、風險、品味 | **從不執行** |
-| **Worker** | Thread Pool／Process Pool 成員 | 通過驗證的最便宜配置就好 | 不自我核准、不接下一個 Process |
+| **Scheduler** | The main Process (the one you are talking to) | Plan, dispatch, verify, converge | Do Worker-level work itself |
+| **Supervisor** | A read-only Thread on the strongest model | Is consulted only at **commitment boundaries**: strategy, critique of the decomposition, risk, taste | **Never executes** |
+| **Worker** | A member of the Thread pool or Process pool | The cheapest configuration that passes verification is enough | Approve its own work or pick up the next Process |
 
-**承諾邊界**——這四種情況才升級到 Supervisor：
+**Commitment boundaries:** escalate to the Supervisor only in these four cases:
 
-1. 兩個 Worker 的結果互相矛盾，且超出已提供的 context
-2. 同一個子任務驗證失敗兩次
-3. 判斷落在成功條件之外
-4. 計畫需要結構性改變
+1. Two Workers' results contradict each other beyond the available context
+2. The same subtask has failed verification twice
+3. A judgement falls outside the success conditions
+4. The plan needs a structural change
 
-其餘時候 Supervisor 不進熱路徑。**模型是旋鈕，層級才是不變的部分**——模型 ID 會換代，「Supervisor 用你能拿到最強的推理模型、Worker 用能通過驗證的最便宜配置」這條不會。
+At other times the Supervisor stays off the hot path. **The model is a knob; the levels are what stays.** Model IDs change. "The Supervisor uses the strongest reasoning model you can get, and Workers use the cheapest configuration that passes verification" does not.
 
-### 降級模式
+### Degraded mode
 
-某個角色沒有可用路徑時：說清楚怎麼設定，然後提供降級——由 Scheduler 暫代該角色，**同樣預算**，受影響的段落與最終結果標記 `[降級: <角色>]`，並註明 context 隔離已失效。
+When a role has no available path, explain how to set it up, then offer a fallback. The Scheduler stands in for that role **with the same budget**, affected sections and the final result are marked `[degraded: <role>]`, and it is stated that context isolation no longer holds.
 
-降級最多涵蓋一個角色。兩個以上不可用時，就沒有團隊了——直說，然後當普通單模型工作繼續。
+A fallback covers at most one role. With two or more unavailable there is no team. Say so, and continue as ordinary single-model work.
 
-## Context 邊界
+## Context boundaries
 
-| 邊界 | 規則 |
+| Boundary | Rule |
 |---|---|
-| 探索 → 規劃 → 切片 | **不斷開、不 compact** |
-| 規劃 → 實作 | **斷開**，每片從全新 Process |
-| Process 之間 | **斷開** |
-| Review 與驗證 | 獨立 Thread，首輪不互相參照 |
+| Explore → plan → slice | **Do not break, do not compact** |
+| Plan → implement | **Break.** Each slice starts in a new Process |
+| Between Processes | **Break** |
+| Review and verification | Independent Threads that do not consult each other in round one |
 
-**水位線 ~120k**：規劃沒完成就逼近它，寫進計畫檔、開新 Process，**不要硬撐**。
+**High-water mark, about 120k tokens:** if you approach it before planning is finished, write to a plan file and start a new Process. **Do not push on.**
 
-## 驗證紀律
+## Verification discipline
 
-**驗證必須碰到交付物本身。**
+**Verification must touch the deliverable itself.**
 
-grep 一下 README、測一個相鄰的東西、印出 `True` 然後 exit 0、再確認一次檔案存在——這些都證明不了任何事。跑真正的指令，讀真正的輸出。
+Grepping the README, testing something next door, printing `True` and exiting 0, or checking once more that a file exists: none of these prove anything. Run the real command and read the real output.
 
-每個結果三選一：**PASS** ／ **FIX**（重新派發，指名具體失敗）／ **ESCALATE**。
+Each result gets one of three verdicts: **PASS**, **FIX** (dispatch again, naming the specific failure) or **ESCALATE**.
 
-- 不得默默接受部分通過。
-- 不得手動補丁一個實質失敗——重新派發。
-- 多個 Worker 結果衝突時**顯式解決，不取平均**。
+- Never silently accept a partial pass.
+- Never hand-patch a substantial failure. Dispatch it again.
+- When Workers' results conflict, **resolve it explicitly; do not take the average**.
 
-## 狀態板
+## Status board
 
-每個派發步驟後印一行：
+Print one line after each dispatch step:
 
 ```
-T2: FIX → PASS | claude→codex | 重試 1 次
-P4: DISPATCHED | opus-5/high | 鎖: src/auth/**
+T2: FIX → PASS | claude→codex | 1 retry
+P4: DISPATCHED | opus-5/high | lock: src/auth/**
 ```
 
-欄位：子任務、狀態（PENDING／DISPATCHED／PASS／FIX／ESCALATED）、實際派發路徑、重試次數、持有的鎖。
+Fields: subtask, status (PENDING, DISPATCHED, PASS, FIX, ESCALATED), actual dispatch path, retries, locks held.
 
-## 該載哪個 Coroutine
+## Which Coroutine to load
 
-| 你在做什麼 | 載入 |
+| What you are doing | Load |
 |---|---|
-| 需求還模糊，要探索 | `se-design` |
-| 專案詞彙混亂、AI 一直用錯名詞 | `se-context-language` |
-| 想法太大、連要問什麼都不確定 | `se-discovery` |
-| 要被逼問到想清楚 | `se-clarify` |
-| 動手前想確認值不值得做 | `se-feasibility` |
-| 要寫程式 | `se-minimal-implementation` |
-| 卡在 bug | `se-debug` |
-| 變更完成要審查 | 先 `se-spec-review`，通過後 `se-quality-review` |
-| 要任務分解、派發、管平行 | `se-scheduling` |
-| 外部工具／CLI／MCP 不確定能不能用 | `se-preflight` |
-| 收尾開 PR | `se-branch-lifecycle` |
-| 回答太長太散 | `se-focus` |
-| 這一輪學到東西了 | `se-epiphany` |
-| 要新增或修改 skill 本身 | `se-skill-authoring` |
+| The requirement is vague and needs exploring | `se-design` |
+| Project vocabulary is confused, or the AI keeps using the wrong noun | `se-context-language` |
+| The idea is too big, and you do not even know what to ask | `se-discovery` |
+| You want to be questioned until it is clear | `se-clarify` |
+| Confirm whether it is worth doing before starting | `se-feasibility` |
+| Writing code | `se-minimal-implementation` |
+| Stuck on a bug | `se-debug` |
+| A change is finished and needs review | `se-spec-review` first, then `se-quality-review` once it passes |
+| Break down, dispatch, manage parallelism | `se-scheduling` |
+| Unsure whether an external tool, CLI or MCP works | `se-preflight` |
+| Wrap up with a PR | `se-branch-lifecycle` |
+| Answers are too long or scattered | `se-focus` |
+| You learned something this round | `se-epiphany` |
+| Add or change a skill itself | `se-skill-authoring` |
 
-完整路由與區辨見 [skills/INDEX.md](skills/INDEX.md)。
+For full routing and how to tell them apart, see [skills/INDEX.md](skills/INDEX.md).
 
-## 常駐約束
+## Standing constraints
 
-| 規則 | 管什麼 |
+| Rule | Governs |
 |---|---|
-| [core-rules](rules/core-rules.md) | 來源優先、可追溯、保護使用者工作、以證據宣告完成、最小變更、留下領悟 |
-| [evidence-grades](rules/evidence-grades.md) | 每個結論帶等級：已確認／推論／候選／未知／未驗證 |
-| [dispatch](rules/dispatch.md) | 預設 Coroutine、切片換 Process、平行前確認鎖、GIL 一次一問 |
-| [git-workflow](rules/git-workflow.md) | 先開分支、Critical Section 先 backup tag、commit→push→PR 連貫 |
-| [thinking-boundary](rules/thinking-boundary.md) | 速通／深思、雛型期不前置治理、預算超支不得靜默 |
-| [register](rules/register.md) | 文件的 L1／L2／L3；對話何時翻到決策層 |
+| [core-rules](rules/core-rules.md) | Sources first, traceability, protecting the user's work, claiming completion with evidence, smallest change, leaving a lesson |
+| [evidence-grades](rules/evidence-grades.md) | Every conclusion carries a grade: confirmed, inferred, candidate, unknown or unverified |
+| [dispatch](rules/dispatch.md) | Coroutine by default, a new Process per slice, check locks before parallelism, the GIL asks one thing at a time |
+| [git-workflow](rules/git-workflow.md) | Branch first, backup tag before a critical section, commit → push → PR in one go |
+| [thinking-boundary](rules/thinking-boundary.md) | Fast or deep, no early governance in a prototype, no silent overspending |
+| [register](rules/register.md) | L1, L2 and L3 in documents; when a conversation moves to decision level |
 
-**新增常駐規則前先讀 [ABLATION.md](ABLATION.md)**——填不出失敗證據的不該常駐。
+**Read [ABLATION.md](ABLATION.md) before adding a standing rule.** Without failure evidence it should not be always-on.

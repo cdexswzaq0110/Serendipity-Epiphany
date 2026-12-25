@@ -1,53 +1,76 @@
 # Changelog
 
+## 3.0.0 — 2026-12-25
+
+**The whole repo is now in English:** skills, always-on rules, agents, hook messages, tools, templates, tests and documents. The Chinese README is kept as [`README.zh-TW.md`](README.zh-TW.md). Skill, agent, hook, file and environment variable names did not change.
+
+Why a major version: every skill `description` was rewritten, and the description decides when a skill triggers. If you need the Chinese text, stay on 2.2.0.
+
+Fixed along the way:
+
+- `templates/_meta/bootstrap_check.sh` could never pass. It required exactly 6 rule files when there are 7, and it counted table rows in `CONTEXT.md` while the template uses `**Term**:` entries. It now checks the six always-on rules by name and counts defined terms.
+- Paths such as `.claude/skills/extended/…` in the templates and docs were wrong since the flat layout of 2.1.0. They now point to `.claude/skills/<name>`.
+- Rule 8 of the maintenance contract pointed to `eval-bar.md`, which no longer existed.
+- Several places used "Process" where the text meant a ticket or a node. The original meaning is restored.
+- Outdated numbers in the documents (always-on lines, skills, agents) were corrected.
+- `docs/eval/run_eval.py` ignored group F of the trigger cases, so it could never be run. It is now parsed.
+- The version in `.claude-plugin/plugin.json` had stayed at 2.1.0. It now matches `skills/VERSION`.
+
+Not verified:
+
+- The trigger rate of the English descriptions (maintenance contract #8).
+- The end-to-end benchmark. All numbers in the README and `docs/eval/` were measured with the Chinese edition.
+
+`docs/eval/runs/*.json` is raw evidence and is kept unchanged, so parts of it are in Chinese. A few test cases also keep Chinese input on purpose, to check UTF-8 handling on Windows.
+
 ## 2.2.0 — 2026-12-01
 
-把 Agora（用這份 bundle 的 coding agent 編排工具）在 2026-11-30 實際跑出來的失敗，以及四份外部來源，先做覆蓋度對照（L0006），只補對照後的缺口。對照表、未納入的條目與理由見 [`docs/design/2026-12-01-v2.2-coverage/`](docs/design/2026-12-01-v2.2-coverage/README.md)。常駐面沒有任何新增。
+Failures from real runs of Agora (a coding agent orchestration tool that uses this bundle) on 2026-11-30, plus four sources, were compared for coverage first (L0006), and only the gaps were filled. For the table, the items left out and why, see [`docs/design/2026-12-01-v2.2-coverage/`](docs/design/2026-12-01-v2.2-coverage/README.md). Nothing was added to the always-on content.
 
-- **新增延伸 skill `se-agent-eval`**：為 LLM 功能或 coding agent 設計評估——四元組、隱藏評分器、先用參考解與「什麼都不做」驗證評分器、重跑 k 次報 pass@1／pass^k、量「自稱完成卻失敗」、LLM 評審要校準、錯誤分析在改 prompt 之前。實例在 `references/worked-example.md`（Agora 的 12 題評估集）。
-- **`se-technical-design`**：驗證與反模式各加一條——每片穿過所有層、自己帶測試、能單獨驗證，第一片就要能跑能測；不照分層切、沒有只寫測試的片。證據：Agora 依分層切成 4 個任務、最後才補測試，前幾片都無法單獨驗證（34.4 分鐘）。只改內文，description 不變。
-- **`se-preflight`**：環境隔離加上「巢狀執行」——從 agent session 裡啟動的 CLI 會繼承宿主的環境與登入（L0018）。只改內文。
-- Lesson：**L0017**（測試題不是作品：替使用者寫材料，每一條都要追到出處）、**L0018**（巢狀執行繼承宿主登入）、**L0019**（一個成功的例子不是評估）。
-- 觸發案例新增 F 組（F1 取自真實對話）。
-- 未驗證：`se-agent-eval` 的觸發率（維護契約 #8，F 組尚未執行）。
+- **New extended skill `se-agent-eval`:** design an evaluation for an LLM feature or a coding agent. Four-part cases, a hidden grader, checking the grader first with a reference solution and with "do nothing", k repeated runs reported as pass@1 / pass^k, measuring false completion, calibrating an LLM judge, and error analysis before changing the prompt. An example is in `references/worked-example.md` (Agora's 12-task evaluation set).
+- **`se-technical-design`:** one line each added to verification and anti-patterns. Every slice goes through all layers, brings its own tests and can be verified alone, and the first slice must already run and be testable. Do not cut by layer, and have no slice that only writes tests. Evidence: Agora cut by layer into 4 tasks with tests last, and none of the first slices could be verified alone (34.4 minutes). Body only; the description did not change.
+- **`se-preflight`:** nested execution added to environment isolation. A CLI started inside an agent session inherits the host's environment and login (L0018). Body only.
+- Lessons: **L0017** (a test task is not a project: trace every line written for the user to a source), **L0018** (nested execution inherits the host's login), **L0019** (one working example is not an evaluation).
+- Trigger cases: group F added (F1 comes from a real conversation).
+- Not verified: the trigger rate of `se-agent-eval` (maintenance contract #8; group F has not been run).
 
 ## 2.1.0 — 2026-11-18
 
-把 2.0.0 與 main 的 PR #6–#15 整合。2.0.0 是從 PR #5 開出來的（本機 clone 落後），沒有包含之後 26 個 commit；這一版保留 main 的全部行為，2.0.0 只帶入結構。設計、GPT 紅隊與最終方案在 [`docs/design/2026-11-18-v2.1-integration/`](docs/design/2026-11-18-v2.1-integration/)。
+Integrated 2.0.0 with PRs #6–#15 on main. 2.0.0 had been branched from PR #5 (the local clone was behind) and missed the 26 commits after it. This version keeps all behaviour of main and takes only the structure from 2.0.0. The design, GPT's red team and the final plan are in [`docs/design/2026-11-18-v2.1-integration/`](docs/design/2026-11-18-v2.1-integration/).
 
-- **main 的行為全部保留**：記憶層准入、通用能力（`capabilities.py`、`se-acquire`、候選 skill 升級閘、`mine.py`）、斷點續跑（`checkpoint.py`、`se-resume`）、學習訊號、端到端基準、按路徑載入的維護契約、丟棄保護，以及 8 道 hook 的模式與環境變數。
-- **撤銷 2.0.0 改回的有害規則**：常駐面不再要求「在 main 上先停下來問」。`473d4cc` 已用端到端基準證明這條規則有害，現在改回 main 的「自己開分支、不必問」。
-- **Claude Code 用 flat 版面**：`install --layout flat` 讓每個 skill 都在 `.claude/skills/<name>/`。2.0.0 把延伸 skill 裝在 `.claude/skills/extended/` 底下，Claude Code 可能找不到。預設的 `bundle` 版面不變，Agora 照樣使用。
-- **被核心取代的 v1 併進核心**：`se-minimal-change`、`se-two-axis-review`，以及 v1 的 `se-debug`、`se-feasibility`，完整內文原樣搬進對應核心 skill 的 `references/`，agents 的預載與所有引用改為核心名稱；退役名稱列在 `skills/extended/superseded.json`。
-- **main 對 v1 skill 的改進移植進核心**：
-  - `se-debug` 加入補外部訊號；
-  - `se-minimal-implementation` 加入「先問需不需要模型」與「在 main 上自己開分支」；
-  - `se-work-order` 加入「不熟程式庫先唯讀查慣例」，以及「驗證要碰到交付物」。
-- **hooks 改寫成 Python**：每道 gate 保留獨立入口，模式、環境變數、退出碼與 main 相同。main 的 `selftest.sh` 原樣搬到 `tests/hooks_selftest.sh`，改成呼叫 Python 版，再加 4 條 canonical router 案例，共 139/139；它在改寫過程中抓到 3 個真 bug。一般 Bash 呼叫的 hook 延遲：Python 75 ms，main 的 Bash 版 89 ms。被帶進其他專案時，router 與 promote 照舊檢查、寫入 `.claude/skills`。GPT 交出的版本與審查發現見設計文件 04、05。
-- 延伸 skill 新增 `se-acquire`、`se-resume`；`se-epiphany` 採用 main 那份經過觸發量測的 description。
-- Lesson：2.0.0 的 L0006（cp950）改號為 **L0015**；新增 **L0016**（開分支要從遠端的預設分支開——2.0.0 就是從落後的本機 clone 開的）。
-- 未驗證：核心 skill 的 description 在 Claude Code 的觸發率（維護契約 #8，`docs/eval/trigger-cases.md` B1–B3 已改用新名稱，但還沒重跑）。
+- **All behaviour of main is kept:** memory admission, general capability (`capabilities.py`, `se-acquire`, the promotion gate for candidate skills, `mine.py`), checkpoint and resume (`checkpoint.py`, `se-resume`), the learning signal, the end-to-end benchmark, the maintenance contract loaded by path, discard protection, and the modes and environment variables of 8 hooks.
+- **The harmful rule that 2.0.0 had brought back is gone again:** the always-on content no longer says "stop and ask when on main". `473d4cc` had shown it to be harmful in the end-to-end benchmark. It is main's version again: create a branch yourself, without asking.
+- **Flat layout for Claude Code:** `install --layout flat` puts every skill at `.claude/skills/<name>/`. 2.0.0 installed extended skills under `.claude/skills/extended/`, where Claude Code may not find them. The default `bundle` layout is unchanged and Agora still uses it.
+- **v1 skills replaced by core skills were merged into them:** `se-minimal-change`, `se-two-axis-review` and the v1 versions of `se-debug` and `se-feasibility`. Their full text moved unchanged to `references/` of the matching core skill, and agent preloads and all references now use the core names. Retired names are listed in `skills/extended/superseded.json`.
+- **Improvements main made to v1 skills were ported to the core:**
+  - `se-debug` adds external signals;
+  - `se-minimal-implementation` adds "first ask whether a model is needed" and "create a branch yourself when on main";
+  - `se-work-order` adds "in an unfamiliar codebase, look up conventions read-only first" and "verification must touch the deliverable".
+- **Hooks rewritten in Python:** every gate keeps its own entry point, with the same modes, environment variables and exit codes as main. Main's `selftest.sh` moved unchanged to `tests/hooks_selftest.sh`, now calling the Python versions, plus 4 canonical router cases: 139/139. It caught 3 real bugs during the rewrite. Hook latency for an ordinary Bash call: 75 ms in Python, 89 ms in main's Bash. In other projects, router and promote still check and write `.claude/skills`. For the version GPT delivered and what the review found, see design documents 04 and 05.
+- New extended skills `se-acquire` and `se-resume`. `se-epiphany` uses main's description, whose triggering had been measured.
+- Lessons: L0006 (cp950) of 2.0.0 was renumbered **L0015**. New: **L0016** (branch from the remote's default branch; 2.0.0 was branched from an outdated local clone).
+- Not verified: the trigger rate of the core skill descriptions in Claude Code (maintenance contract #8; B1–B3 in `docs/eval/trigger-cases.md` use the new names but have not been rerun).
 
 ## 2.0.0 — 2026-11-17
 
-- 建立 `skills/` canonical Agent Skills bundle：9 個核心 skill 與選用 extended tier。
-- 新增可重現的 `build`／`install`／`check` 同步工具與正規化 SHA-256 manifest。
-- `.claude/skills/` 改為安裝產物，不再手工維護。
-- hooks 由 Bash 改為跨平台 Python；正常拒絕 fail-closed，內部錯誤只阻擋高風險操作，並提供一次性 break-glass。
-- 精簡 `CLAUDE.md`、`AGENTS.md` 與 README；Lesson 改為有跨輪重用價值才寫。
+- Created `skills/`, a canonical Agent Skills bundle: 9 core skills and an optional extended tier.
+- Added a reproducible sync tool (`build` / `install` / `check`) and a manifest with normalized SHA-256 hashes.
+- `.claude/skills/` became install output and is no longer maintained by hand.
+- Hooks moved from Bash to cross-platform Python. A normal rejection fails closed, an internal error blocks only high-risk operations, and there is a one-time break-glass.
+- Shortened `CLAUDE.md`, `AGENTS.md` and the README. Lessons are written only when they have value across rounds.
 
-### Skill 遷移
+### Skill migration
 
-| 舊名稱 | 2.0 核心名稱 |
+| Old name | 2.0 core name |
 |---|---|
-| `se-discovery`、`se-clarify`、`se-design`（問題定義） | `se-problem-definition` |
+| `se-discovery`, `se-clarify`, `se-design` (problem definition) | `se-problem-definition` |
 | `se-feasibility` | `se-feasibility` |
-| `se-sdlc`（需求） | `se-product-contract` |
+| `se-sdlc` (requirements) | `se-product-contract` |
 | `se-system-design` | `se-technical-design` |
-| 無 | `se-work-order` |
+| None | `se-work-order` |
 | `se-minimal-change` | `se-minimal-implementation` |
-| `se-two-axis-review`（規格軸） | `se-spec-review` |
-| `se-two-axis-review`（工程軸） | `se-quality-review` |
+| `se-two-axis-review` (spec axis) | `se-spec-review` |
+| `se-two-axis-review` (engineering axis) | `se-quality-review` |
 | `se-debug` | `se-debug` |
 
-舊版完整內容保留在 `skills/extended/`，供需要完整流程時選用。
+The full old versions were kept in `skills/extended/` for anyone who needs the complete workflow.

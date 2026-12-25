@@ -1,23 +1,23 @@
-# 角色模型（Role Model）
+# Role Model
 
-**角色是「負責哪一層的正確性」，執行單位是「怎麼跑」。兩者正交。**
+**A role is "who owns correctness at which level". An execution unit is "how it runs". They are independent.**
 
-一個角色可以由 Scheduler 自己戴帽子，也可以派成 Thread 或 Process——決定的是隔離買不買得到東西（`rules/dispatch.md`），不是角色本身。
+The Scheduler can wear a role's hat, or the role can be sent out as a Thread or Process. What decides is whether isolation buys anything (`rules/dispatch.md`), not the role itself.
 
 ---
 
-## 一、越上游越抽象，越下游越具體
+## 1. Upstream is more abstract, downstream more concrete
 
 ```mermaid
 flowchart TD
-    L1["L1 商業價值<br/>PM"]
-    L2A["L2 使用者與業務邏輯<br/>UX / UI / SA"]
-    L2B["L2→L3 系統與資料<br/>Architect / SD / DBA"]
-    L3["L3 代碼與機器<br/>Dev / QA / DevOps"]
+    L1["L1 Business value<br/>PM"]
+    L2A["L2 Users and business logic<br/>UX / UI / SA"]
+    L2B["L2→L3 System and data<br/>Architect / SD / DBA"]
+    L3["L3 Code and machines<br/>Dev / QA / DevOps"]
 
-    L1 -->|"翻譯 ①<br/>價值 → 行為"| L2A
-    L2A -->|"翻譯 ②<br/>行為 → 結構"| L2B
-    L2B -->|"翻譯 ③<br/>結構 → 執行"| L3
+    L1 -->|"Translation 1<br/>value → behaviour"| L2A
+    L2A -->|"Translation 2<br/>behaviour → structure"| L2B
+    L2B -->|"Translation 3<br/>structure → execution"| L3
 
     classDef abs fill:#8957e5,stroke:#8957e5,color:#fff
     classDef mid fill:#1f6feb,stroke:#1f6feb,color:#fff
@@ -27,52 +27,52 @@ flowchart TD
     class L3 con
 ```
 
-**三個翻譯邊界就是三道 Gate。** 跳過任何一道，下游會拿到一份自己補完的假需求。
+**The three translation boundaries are three gates.** Skip one and downstream receives a false requirement that it filled in by itself.
 
-這與 `rules/register.md` 是同一件事：**L1 與 L3 之間唯一合法的通道是 L2。** 直接把商業目標丟給 Dev，等於要求他自己發明業務規則。
+This is the same thing `rules/register.md` says: **the only legitimate path between L1 and L3 is L2.** Handing a business goal straight to Dev is asking Dev to invent the business rules.
 
 ---
 
-## 二、十個角色
+## 2. Ten roles
 
-| # | 角色 | 負責哪一層的正確性 | 一句話 | 主要交付物 |
+| # | Role | Owns correctness of | In one line | Main deliverable |
 |---|---|---|---|---|
-| 1 | **PM** | 商業價值 | 為什麼要做 | 問題陳述、成功條件、範圍與**不做什麼** |
-| 2 | **UX** | 使用者行為 | 使用者怎麼走 | 使用流程、關鍵路徑、失敗與空狀態 |
-| 3 | **UI** | 視覺呈現 | 長什麼樣 | 介面規格、狀態、一致性規則 |
-| 4 | **SA** | 業務規則 | 系統怎麼判斷 | 規則表、判定條件、例外與邊界 |
-| 5 | **Architect** | 系統演進 | 系統怎麼活下去 | 架構決策、擴展性、取捨總表 |
-| 6 | **SD** | 開發落地 | 模組怎麼長 | 模組邊界、測試接縫、垂直切片 |
-| 7 | **DBA** | 資料正確性 | 資料怎麼存 | 資料模型、索引、遷移與一致性保護 |
-| 8 | **Dev** | 實作正確性 | 真的把它做出來 | 可運行的程式與與風險相稱的驗證 |
-| 9 | **QA** | 結果正確性 | 確認沒壞 | Spec 軸與 Standards 軸的 Finding |
-| 10 | **DevOps / SRE** | 上線運行 | 活著 | 部署、監控、告警、回滾路徑 |
+| 1 | **PM** | Business value | Why do this | Problem statement, success conditions, scope and **what not to do** |
+| 2 | **UX** | User behaviour | How the user moves | User flow, critical path, failure and empty states |
+| 3 | **UI** | Presentation | What it looks like | Interface spec, states, consistency rules |
+| 4 | **SA** | Business rules | How the system decides | Rule table, conditions, exceptions and boundaries |
+| 5 | **Architect** | System evolution | How the system survives | Architecture decisions, scalability, trade-off table |
+| 6 | **SD** | Development structure | How the modules grow | Module boundaries, test seams, vertical slices |
+| 7 | **DBA** | Data correctness | How the data is stored | Data model, indexes, migration and consistency protection |
+| 8 | **Dev** | Implementation | Actually builds it | Working code, with verification in proportion to risk |
+| 9 | **QA** | Results | Confirms it is not broken | Findings on the Spec and Standards axes |
+| 10 | **DevOps / SRE** | Running in production | Keeps it alive | Deployment, monitoring, alerts, rollback path |
 
 ---
 
-## 三、角色 × 執行單位
+## 3. Roles and execution units
 
-**不是每個角色都要派一個 Agent。** 判準仍然是 `rules/dispatch.md` 第 1 條：隔離買到什麼？
+**Not every role needs an agent.** The test is still rule 1 in `rules/dispatch.md`: what does isolation buy?
 
-| 角色 | 執行單位 | 為什麼 |
+| Role | Execution unit | Why |
 |---|---|---|
-| **PM** | Scheduler 戴帽子 ＋ `se-clarify` / `se-feasibility` | 它的工作是**跟人對話**（GIL），不是被派出去的計算 |
-| **UX / UI** | `thread-ux` | 唯讀分析既有流程與介面慣例，可與其他分析平行 |
-| **SA** | `thread-sa` | 唯讀梳理業務規則與例外，產出規則表 |
-| **Architect** | `thread-system-architect` | 唯讀第二意見，用最強推理配置 |
-| **SD** | Scheduler 戴帽子 ＋ `se-design` | 接縫與切片必須跟人確認過才算數 |
-| **DBA** | `thread-dba` | 唯讀稽核資料模型與查詢，有自己的檢查表 |
-| **Dev** | `process-worker` | **要寫工作樹** → 完整隔離 |
-| **QA** | `thread-reviewer-spec` ＋ `thread-reviewer-standards` | 兩軸必須互相隔離、首輪不互看 |
-| **DevOps / SRE** | `thread-devops` | 唯讀評估部署與可觀測性就緒度 |
+| **PM** | Scheduler wears the hat + `se-clarify` / `se-feasibility` | Its work is **talking with people** (the GIL), not computation to send out |
+| **UX / UI** | `thread-ux` | Read-only analysis of existing flows and conventions; runs alongside other analyses |
+| **SA** | `thread-sa` | Read-only analysis of business rules and exceptions; produces a rule table |
+| **Architect** | `thread-system-architect` | A read-only second opinion with the strongest reasoning configuration |
+| **SD** | Scheduler wears the hat + `se-design` | Seams and slices count only once a person confirms them |
+| **DBA** | `thread-dba` | Read-only audit of the data model and queries, with its own checklist |
+| **Dev** | `process-worker` | **Writes to the working tree,** so it needs full isolation |
+| **QA** | `thread-reviewer-spec` + `thread-reviewer-standards` | The axes must be isolated and not read each other in round one |
+| **DevOps / SRE** | `thread-devops` | Read-only assessment of deployment and observability |
 
-### 可以平行的角色
+### Roles that can run in parallel
 
-UX、SA、DBA、DevOps 的分析階段**寫入範圍不相交**，屬於同一個 Thread Pool：
+The analyses by UX, SA, DBA and DevOps **do not write to the same places**, so they form one thread pool:
 
 ```mermaid
 flowchart LR
-    S["Scheduler<br/>PM 帽子"] --> F(("Fork"))
+    S["Scheduler<br/>PM hat"] --> F(("Fork"))
     F --> UX["thread-ux"]
     F --> SA["thread-sa"]
     F --> DBA["thread-dba"]
@@ -81,65 +81,65 @@ flowchart LR
     SA --> B
     DBA --> B
     OPS --> B
-    B --> A["thread-system-architect<br/>收斂成架構決策"]
+    B --> A["thread-system-architect<br/>converges on architecture decisions"]
 ```
 
-**Architect 必須在 Barrier 之後**——它要看齊全部四份分析才能做取捨。
+**The Architect must come after the barrier,** because it needs all four analyses to weigh trade-offs.
 
 ---
 
-## 四、AI 改變了哪兩層
+## 4. Which two levels AI changed
 
 ```
-Dev    AI 可以幫你寫大部分的 code
-QA     AI 可以生成測試案例
-────────────────────────────────  以上兩層被大幅改變
-其餘八層幾乎沒變
+Dev    AI can write most of the code
+QA     AI can generate test cases
+────────────────────────────────  the two levels above changed greatly
+The other eight have hardly changed
 ```
 
-**因為那八層做的是「定義問題」與「控制複雜度」。**
+**Because those eight define the problem and control complexity.**
 
-這對這套配置的直接影響：
+What this means for the setup:
 
-| 影響 | 落地 |
+| Effect | In practice |
 |---|---|
-| 上游角色的產出品質決定 AI 用得好不好 | 三道翻譯 Gate 不可跳過 |
-| Dev 層變便宜 → 瓶頸移到「有沒有定義清楚」 | `se-clarify` 與 `se-design` 的接縫確認比以前更重要 |
-| 生成量變大 → 驗證成本上升 | QA 兩軸不合併、`process-worker` 不得自我核准 |
-| 上游決策一錯，下游高速產出錯的東西 | `evidence-grades`：估算與實測措辭必須分開 |
+| The quality of upstream output decides how well AI works | The three translation gates cannot be skipped |
+| Dev became cheap, so the bottleneck moves to "was it clearly defined?" | `se-clarify` and confirming seams in `se-design` matter more than before |
+| More is generated, so verification costs more | QA's axes are not merged, and `process-worker` may not approve its own work |
+| One wrong upstream decision makes downstream produce the wrong thing at speed | `evidence-grades`: estimates and measurements must be worded differently |
 
-**這不是「AI 取代下游」，是「上游的錯誤被放大得更快」。**
-
----
-
-## 五、交接契約
-
-每個角色往下游交付時，附三件事。缺任何一件，下游只能自己補完——而補完的內容沒有人審過。
-
-```
-1 產出        這一層負責的正確性，具體寫出來
-2 未決        我沒決定的事，以及誰該決定
-3 假設        我為了往下走而假設的事，錯了要重做什麼
-```
-
-**「未決」與「假設」是兩件事**：未決是還沒有人決定，假設是我先決定了但沒人確認。混在一起，下游會把假設當成已核准。
-
-跨 Process 的交接走 `templates/HANDOFF.md`；角色層的交接寫進該角色的交付物本身。
+**AI does not replace downstream. It amplifies upstream mistakes faster.**
 
 ---
 
-## 六、什麼時候不要跑完十個角色
+## 5. Handover contract
 
-**不是每個專案都需要十個角色。** 雛型期跑完十個角色是最典型的過度治理（`rules/thinking-boundary.md`）。
+When a role hands over to the next, it includes three things. If any is missing, downstream fills it in by itself, and nobody has reviewed what it filled in.
 
-| 情境 | 至少要有 |
+```
+1 Output        the correctness this level owns, written out concretely
+2 Undecided     what I did not decide, and who should
+3 Assumptions   what I assumed in order to continue, and what must be redone if it is wrong
+```
+
+**Undecided and assumed are different things.** Undecided means nobody has chosen yet. Assumed means I chose and nobody confirmed. If they are mixed, downstream treats assumptions as approved.
+
+Handover between Processes uses `templates/HANDOFF.md`. Handover between roles goes in the role's own deliverable.
+
+---
+
+## 6. When not to run all ten
+
+**Not every project needs ten roles.** Running all ten for a prototype is the classic case of over-governance (`rules/thinking-boundary.md`).
+
+| Situation | At least |
 |---|---|
-| 個人雛型、驗證想法 | PM（為什麼做）＋ Dev ＋ 一個可跑的檢查 |
-| 有人要接手 | ＋ SA（規則寫下來）＋ SD（接縫）＋ QA |
-| 有使用者介面 | ＋ UX |
-| 有持久化資料 | ＋ DBA（**資料模型改起來最貴**） |
-| 要上線且要活著 | ＋ Architect ＋ DevOps |
+| Personal prototype, testing an idea | PM (why) + Dev + one runnable check |
+| Someone else will take over | + SA (rules written down) + SD (seams) + QA |
+| It has a user interface | + UX |
+| It stores data | + DBA (**the data model is the most expensive thing to change**) |
+| It goes live and must stay up | + Architect + DevOps |
 
-判準一句：**這個角色不做，會由誰在什麼時候用什麼代價補？** 答得出「沒人、不用補」就跳過。
+The test: **if this role is skipped, who will make up for it, when, and at what cost?** If the answer is "nobody, and nobody needs to", skip it.
 
-完整流程見 [`skills/extended/se-sdlc/SKILL.md`](skills/extended/se-sdlc/SKILL.md)。
+The full procedure is in [`skills/se-sdlc/SKILL.md`](skills/se-sdlc/SKILL.md).

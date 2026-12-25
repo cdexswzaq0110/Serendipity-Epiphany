@@ -2,7 +2,7 @@
 id: L0001
 date: 2026-08-14
 outcome: useful
-tags: [配置, ablation, prompt]
+tags: [configuration, ablation, prompt]
 anchors:
   - .claude/ABLATION.md
   - .claude/rules/
@@ -11,52 +11,54 @@ source: self-observed   # self-observed | user-stated | external
 hits: 0
 ---
 
-# 常駐規則只會單向長大，要有機制才刪得掉
+# Always-on rules only grow unless a mechanism removes them
 
-## 觸發情境
+## When this applies
 
-準備新增一條 `rules/` 常駐規則，或把一套配置帶到新專案、新機器上開始用。
+You are about to add an always-on rule to `rules/`, or to bring a setup into a new project or machine.
 
-## 領悟
+## Lesson
 
-**常駐面沒有機制的話，只會單向長大。**【推論：依這套配置自己的分類表——19 條常駐項目裡有 4 條標著「未登記」，也就是連我自己都填不出它為什麼存在】
+**Without a mechanism, the always-on content only grows.** [inferred: in this setup's own classification table, 4 of 19 always-on items were marked "not registered", which means even I could not say why they existed]
 
-而且長大的方式很隱蔽：每一條單獨看都很有道理，是加總起來才出事。
+It grows quietly, too. Each rule makes sense on its own, and only the total causes trouble.
 
-## 為什麼會撞到
+## Why it happened
 
-原本的假設是「規則越多越安全，反正只是幾行字」。
+The original assumption was "more rules are safer; they are only a few lines".
 
-錯在兩件事：
+Two things were wrong:
 
-1. **常駐內容不是免費的。** 它每一輪都在花 token 與注意力，而且會壓縮解空間——規則之間互相牴觸時，模型會猶豫。
-2. **補丁型規則有保存期限。** 它是為了修某個模型版本的行為而寫的。模型換代之後，它從「修正」變成「多餘的約束」，但**沒有人會主動去刪一條看起來很有道理的規則**。
+1. **Always-on content is not free.** It costs tokens and attention every turn, and it narrows the solution space. When rules contradict each other, the model hesitates.
+2. **A patch rule has an expiry date.** It was written to fix the behaviour of one model version. After a new model arrives it changes from a correction into an extra constraint, but **nobody volunteers to delete a rule that looks reasonable**.
 
-第二點是關鍵。加規則感覺安全，刪規則感覺有風險，於是沉積層越疊越厚，最後你必須挖穿好幾層才找得到哪些還活著。
+The second point is the key. Adding a rule feels safe and deleting one feels risky, so the layers build up until you must dig through several to find what is still alive.
 
-## 下次怎麼做
+## Next time
 
-**每條常駐規則都必須填得出「因為模型反覆犯什麼錯才存在」。填不出來就不准加。**
+**Every always-on rule must be able to name the mistake the model kept making that made it necessary. If it cannot, it may not be added.**
 
-分兩類處理：
+Treat two kinds differently:
 
-- **補丁**（修模型的錯誤行為）→ 每個模型大版本重驗，沒證據就刪
-- **意圖**（我自己的方法論、決策邊界）→ 不消融
+- **Patch** (fixes wrong model behaviour): recheck at every major model version, and delete without evidence
+- **Intent** (my own method, decision boundaries): not subject to ablation
 
-判準一句：刪掉它，壞的是**模型的行為**，還是**這套配置的目的**？
+One test: if you delete it, what breaks, **the model's behaviour** or **the purpose of this setup**?
 
-消融流程（每個模型大版本或滿六個月）：
+Ablation procedure as written at the time (every major model version or every six months):
 
-1. `rules/` 暫時只留 `core-rules.md`
-2. 跑三個最常做的任務
-3. 只記**反覆出現**的同一種失敗（一次性失誤不算）
-4. 一次加回一行，在 `.claude/ABLATION.md` 登記證據
-5. 沒加回的不留
+1. Temporarily keep only `core-rules.md` in `rules/`
+2. Run the three tasks you do most often
+3. Record only the same kind of failure when it **keeps occurring** (one-off mistakes do not count)
+4. Add back one line at a time and register the evidence in `.claude/ABLATION.md`
+5. Whatever was not added back is gone
 
-**不要憑感覺刪，要全部拿掉再逐條加回來。** 憑感覺刪會保留最順眼的，而不是最有用的。
+**Do not delete by feel.** Deleting by feel keeps what looks nicest, not what is most useful.
 
-## 失效條件
+> Update: the procedure was later replaced by leave-one-out, one rule at a time. Removing everything at once changes too many variables. The current procedure is in `.claude/ABLATION.md`.
 
-- 模型大版本更新後這則要重跑——消融的結論綁定在特定模型版本上。
-- 若未來有自動測量常駐面效果的機制（自動 A/B 跑 eval），這則的手動流程該被那個機制取代。
-- `.claude/ABLATION.md` 若被刪除或改變結構，這則指向的流程需要重寫。
+## Invalid when
+
+- After a major model update this must be run again, because ablation conclusions are tied to a model version.
+- If a mechanism can one day measure the effect of always-on content automatically (an automatic A/B run of the eval), it should replace this manual procedure.
+- If `.claude/ABLATION.md` is deleted or restructured, the procedure this points to must be rewritten.

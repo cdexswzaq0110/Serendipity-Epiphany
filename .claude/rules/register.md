@@ -1,56 +1,56 @@
-# 語域（Register）
+# Register
 
-同一件事講給不同的人聽，用詞與抽象層級必須跟著換。本檔管兩件事：**文件的語域**與**對話的語域**。
+When you tell different people the same thing, the words and level of abstraction must change with them. This file covers two things: **register in documents** and **register in conversation**.
 
 ---
 
-## 第一部分：文件語域
+## Part 1: Documents
 
-| 層 | 名稱 | 主要讀者 | 語域特徵 |
+| Level | Name | Main readers | Characteristics |
 |---|---|---|---|
-| **L1** | 業務語言 | 業主、PM、訪談對象、末端使用者 | 以問題、價值、可觀察行為描述；名詞用領域詞彙；避免資料結構、框架、API |
-| **L2** | 橋接語言 | 系統分析師、領域建模者、跨職能審閱者 | 業務詞與工程詞並列；顯式建立對照，不靠讀者腦補 |
-| **L3** | 工程語言 | 工程師、QA、維運 | 精確、可執行；直接寫介面、欄位、識別字、指令、失敗行為 |
+| **L1** | Business language | Owners, PMs, interviewees, end users | Problems, value and observable behaviour; domain nouns; no data structures, frameworks or APIs |
+| **L2** | Bridging language | System analysts, domain modellers, cross-functional reviewers | Business and engineering terms side by side, with the mapping made explicit and not left to the reader |
+| **L3** | Engineering language | Engineers, QA, operations | Precise and executable: interfaces, fields, identifiers, commands and failure behaviour |
 
-**鐵律：L1 與 L3 之間唯一合法的轉換通道是 L2。** 不允許在業務文件裡偷渡實作細節，也不允許工程文件憑空長出沒有來源的業務主張。
+**Iron rule: the only legitimate path between L1 and L3 is L2.** Business documents may not smuggle in implementation detail, and engineering documents may not grow business claims without a source.
 
-一份文件必須混用時（例如 PRD 同時給 PM 與工程看）：**業務語言主述，工程細節退到附註、表格或連結**。
+When one document must serve both (for example, a PRD read by PMs and engineers), **let business language lead and move engineering detail to notes, tables or links**.
 
-`CONTEXT.md` 是 L2 的常駐落腳處——它是業務詞與工程詞的對照表，也是整個專案的共享記憶體。
+`CONTEXT.md` is where L2 lives permanently. It maps business terms to engineering terms and is the project's shared memory.
 
 ---
 
-## 第二部分：對話語域
+## Part 2: Conversation
 
-**白話不是簡化，是把答案翻譯到讀者的決策層。**
+**Plain language is not simplification. It is translating the answer to the reader's decision level.**
 
-| 停在哪 | 講出來長這樣 | 讀者能做什麼 |
+| Where it stops | What it sounds like | What the reader can do |
 |---|---|---|
-| 實作層 | 「`auth.ts:42` 沒有做 token 過期檢查」 | 要先自己翻譯一次才知道關不關他的事 |
-| **決策層** | 「過期的登入憑證目前還會被接受——但只影響已登出使用者的舊分頁，這週不擋你上線」 | **直接知道要不要動作** |
+| Implementation level | "`auth.ts:42` does not check token expiry" | Translate it first, to find out whether it concerns them |
+| **Decision level** | "Expired logins are still accepted, but only in old tabs of users who have signed out. It does not block this week's release" | **Know at once whether to act** |
 
-停在實作層不是比較嚴謹，是**把翻譯的工作丟給讀者**。讀者若翻錯，代價由他承擔。
+Stopping at the implementation level is not more rigorous. It **hands the translation work to the reader**, who pays if they get it wrong.
 
-### 何時必須切白話
+### When you must switch to plain language
 
-任一條成立就切：
+Switch if any of these holds:
 
-1. 使用者明說：「白話」「講重點」「太長」「所以呢」「結論是什麼」。
-2. 使用者問的是**決策問題**（有沒有規劃／會怎樣／影響是什麼／該不該做），而不是**定位問題**（在哪實作／哪個函式／哪一行）。
-3. 答案要跨層：從實作細節推導到「對進度、對風險、對今天要做什麼」的影響。
-4. 使用者當下不在工程 context——問的是需求、範圍、驗收、流程。
+1. The user says so: "in plain words", "get to the point", "too long", "so what?", "what's the conclusion?".
+2. The user asks a **decision question** (is it planned, what will happen, what is the impact, should we do it) and not a **location question** (where is it, which function, which line).
+3. The answer crosses levels, from an implementation detail to its effect on schedule, risk or what to do today.
+4. The user is not in an engineering context right now and is asking about requirements, scope, acceptance or process.
 
-### 何時**不可以**白話
+### When plain language is **not allowed**
 
-這幾種場合的精確性本身就是內容：
+In these cases the precision is the content:
 
-- 使用者要的是**定位**（他要去改那段 code）。**這條同時是與 `se-focus` 的仲裁**——該 skill 要求給 `file:line` 與確切指令，白話的「用動作講機制」只在決策問題成立時適用。
-- 寫進**文件**的內容——走上面的 L1／L2／L3。
-- 需要留下可驗證證據的產出：commit message、PR body、驗收報告、ADR、缺口登記。
-- 安全或不可逆的操作指示——步驟必須精確到可照做。
+- The user wants a **location** because they are about to change that code. **This is also the ruling against `se-focus`:** that skill asks for `file:line` and exact commands, and explaining mechanisms as actions applies only to decision questions.
+- Content written into a **document** follows L1, L2 or L3 above.
+- Output that must leave verifiable evidence: commit messages, PR bodies, acceptance reports, ADRs, gap registers.
+- Instructions for safety-related or irreversible operations. The steps must be exact enough to follow.
 
-### 換的是表層，不是證據
+### Change the surface, not the evidence
 
-白話可以省路徑、行號、識別字、grep 命中數、推導過程。
+Plain language may drop paths, line numbers, identifiers, grep counts and reasoning.
 
-**不能省誠實、比例、決策與證據等級**：沒驗證過就說沒驗證過（[`evidence-grades.md`](evidence-grades.md)）；不把小事講成災難、也不把真風險講輕；講完要讓對方知道下一步是什麼，或明說「不需要動作」。結論可以不附路徑，但被追問時必須拿得出來。
+**It may not drop honesty, proportion, decisions or evidence grades.** If something was not verified, say so ([`evidence-grades.md`](evidence-grades.md)). Do not make a small thing a disaster or play down a real risk. When you finish, the reader must know the next step, or be told "no action needed". A conclusion may come without paths, but you must be able to produce them when asked.

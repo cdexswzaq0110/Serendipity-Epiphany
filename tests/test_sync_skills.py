@@ -40,7 +40,7 @@ class SyncSkillsTest(unittest.TestCase):
                 sync.install(self.bundle, self.dest)
                 target = next(p for p in self.dest.rglob("SKILL.md"))
                 if case == "modified":
-                    target.write_text(target.read_text(encoding="utf-8") + "改", encoding="utf-8", newline="")
+                    target.write_text(target.read_text(encoding="utf-8") + "edited", encoding="utf-8", newline="")
                 elif case == "deleted":
                     target.unlink()
                 else:
@@ -98,7 +98,7 @@ class SyncSkillsTest(unittest.TestCase):
     def test_flat_check_detects_tampering_and_layout_mismatch(self) -> None:
         sync.install(self.bundle, self.dest, "flat")
         target = next(p for p in self.dest.rglob("SKILL.md"))
-        target.write_text(target.read_text(encoding="utf-8") + "改", encoding="utf-8", newline="")
+        target.write_text(target.read_text(encoding="utf-8") + "edited", encoding="utf-8", newline="")
         self.assertTrue(sync.validate(self.dest))
         shutil.rmtree(self.dest)
         sync.install(self.bundle, self.dest, "flat")

@@ -2,7 +2,7 @@
 id: L0004
 date: 2026-09-03
 outcome: useful
-tags: [windows, powershell, 編碼, 工具選擇]
+tags: [windows, powershell, encoding, tool choice]
 anchors:
   - .claude/rules/git-workflow.md
 supersedes:
@@ -10,56 +10,45 @@ source: self-observed   # self-observed | user-stated | external
 hits: 0
 ---
 
-# 不要用 PowerShell 讀寫原始碼檔案——它會不可逆地毀掉非 ASCII 內容
+# Do not read or write source files with PowerShell: it destroys non-ASCII content irreversibly
 
-## 觸發情境
+## When this applies
 
-在 Windows 上要對一個含中文（或任何非 ASCII）的原始碼檔做一行小修改，
-手邊剛好在用 PowerShell。
+On Windows, you want to change one line in a source file that contains Chinese (or any non-ASCII text), and PowerShell happens to be at hand.
 
-## 領悟
+## Lesson
 
-**這一行會毀檔：**
+**This line destroys the file:**
 
 ```powershell
 (Get-Content file.py -Raw) -replace 'old', 'new' | Set-Content -Encoding utf8 file.py
 ```
 
-實際發生的三件事：
+Three things really happened:
 
-1. `Get-Content` 用系統 ANSI 代碼頁（本機是 cp950）解讀 UTF-8 位元組 → 中文變 mojibake
-2. `Set-Content -Encoding utf8` 把 mojibake 再編碼一次 → **雙重編碼**
-3. 順便加上 BOM，並在某一處吃掉一個換行 → Python 直接 `IndentationError`
+1. `Get-Content` read the UTF-8 bytes with the system's ANSI code page (cp950 on this machine), and the Chinese became mojibake
+2. `Set-Content -Encoding utf8` encoded the mojibake again, which is **double encoding**
+3. It also added a BOM and swallowed a newline somewhere, so Python failed with `IndentationError`
 
-**而且不可逆。** 我試過 cp950／big5／mbcs／cp437／cp1252／latin1 六種反向解碼，
-全部失敗——字元已經被替換成私用區碼位（U+F387 之類），原始位元組沒有留下來。
-那個檔案只能重寫。
+**And it is irreversible.** I tried reversing it through cp950, big5, mbcs, cp437, cp1252 and latin1, and all six failed. Characters had been replaced with private use code points (such as U+F387) and the original bytes were gone. The file had to be rewritten.
 
-## 為什麼會撞到
+## Why it happened
 
-因為 PowerShell 在這個 harness 裡是 primary shell，改一行字的時候順手就用了。
-而它「看起來成功了」——沒有錯誤、沒有警告，檔案還在，大小也正常。
-下一次執行才炸，而且錯誤訊息（`IndentationError`）完全指不到真正的原因。
+PowerShell is the primary shell in this harness, so it was the natural choice for a one-line edit. And it **looked successful**: no error, no warning, the file still there, a normal size. It failed only on the next run, and the message (`IndentationError`) said nothing about the real cause.
 
-**這跟 L0002 是同一種失敗模式**：預設失敗行為是靜默，錯誤要等到很後面才浮出來，
-而且浮出來的形狀跟成因無關。
+**This is the same kind of failure as L0002.** The default failure is silent, the error appears much later, and its shape has nothing to do with the cause.
 
-## 下次怎麼做
+## Next time
 
-**改原始碼檔一律用 Edit／Write 工具，或 Bash（`sed -i`、heredoc ＋ python）。**
-PowerShell 只用於它真正擅長的事：`Get-Command`、服務查詢、Windows 專有的 API。
+**Always change source files with the Edit or Write tool, or with Bash (`sed -i`, a heredoc plus Python).** Use PowerShell only for what it is good at: `Get-Command`, querying services, Windows-only APIs.
 
-三條具體判準：
+Three concrete rules:
 
-1. 檔案含非 ASCII → **絕不**用 PowerShell 讀寫它的內容。
-2. 需要在 PowerShell 裡處理文字 → 明確指定 `-Encoding utf8` **在讀的那一端**
-   （`Get-Content -Encoding utf8`），不是只在寫的那端。光指定寫入端是最常見的錯法。
-3. **動任何檔案之前先確認它在版控裡。** 這次之所以要重寫，是因為那個新專案還沒
-   `git init`。`git checkout -- file` 只要三秒。
+1. The file contains non-ASCII: **never** read or write its content with PowerShell.
+2. You must process text in PowerShell: specify `-Encoding utf8` **on the reading side** (`Get-Content -Encoding utf8`), not only on the writing side. Setting only the writing side is the most common mistake.
+3. **Before touching any file, confirm that it is under version control.** It had to be rewritten this time because the new project had not run `git init`. `git checkout -- file` takes three seconds.
 
-## 失效條件
+## Invalid when
 
-- PowerShell 7+ 預設 UTF-8（`$PSDefaultParameterValues` 或 `-Encoding` 預設值改變）之後，
-  第 1、2 點的具體機制要重驗；第 3 點永遠成立。
-- 若本機系統代碼頁改為 UTF-8（Windows 的 Beta: Use Unicode UTF-8 選項），
-  第 1 點的 mojibake 不再發生——但那是機器設定，不是可攜的假設。
+- PowerShell 7+ defaults to UTF-8 (a change to `$PSDefaultParameterValues` or the `-Encoding` default): recheck the mechanism in points 1 and 2. Point 3 always holds.
+- The system code page is changed to UTF-8 (the Windows option "Beta: Use Unicode UTF-8"): the mojibake in point 1 no longer happens, but that is a machine setting and not a portable assumption.

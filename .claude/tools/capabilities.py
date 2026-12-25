@@ -1,19 +1,20 @@
 #!/usr/bin/env python3
-"""能力自我模型：這套配置會什麼、驗證過什麼、不會什麼。
+"""Self-model: what this setup can do, what has been verified, and what it cannot do.
 
-**這份模型是從原始碼生成的，不是手寫的。** 手寫的自我描述會漂——加了 skill 忘了
-更新、刪了 hook 還寫著有。從 frontmatter、settings.json、ABLATION.md、eval 覆蓋率
-直接讀出來比較不會漂，**但生成的也錯過**（全域帳本數、hook 數、按路徑載入的規則被算成常駐，
-docs/lessons/0010）——所以 selftest 拿它跟獨立來源對照。
+**The model is generated from source, not written by hand.** A hand-written self-description drifts: a skill is
+added and nobody updates it, or a hook is deleted and the text still claims it. Reading frontmatter, settings.json,
+ABLATION.md and eval coverage directly drifts less, **but generated output has been wrong too** (the number of
+global lessons, the number of hooks, path-scoped rules counted as always-on; docs/lessons/0010). So the self-test
+compares it with independent sources.
 
-三個問題，每個都要能被回答：
-  1. 我會什麼？          → skills / agents / hooks
-  2. 其中哪些驗證過？    → eval 覆蓋率、消融紀錄、hook 自測
-  3. 我不會什麼？        → 已知缺口 ＋ 結構上做不到的事
+Three questions, each of which must have an answer:
+  1. What can I do?                 -> skills / agents / hooks
+  2. Which of it is verified?       -> eval coverage, ablation records, hook self-test
+  3. What can I not do?             -> known gaps + things this layer structurally cannot do
 
-用法：
-    python .claude/tools/capabilities.py            # 人看的摘要
-    python .claude/tools/capabilities.py --json     # 機器讀的完整模型
+Usage:
+    python .claude/tools/capabilities.py            # summary for people
+    python .claude/tools/capabilities.py --json     # full model for machines
 """
 from __future__ import annotations
 
@@ -37,12 +38,12 @@ CLAUDE = ROOT / ".claude"
 GLOBAL_HOME = Path(os.environ.get("SERENDIPITY_HOME",
                                   Path.home() / ".claude" / "serendipity"))
 
-# 結構上做不到的事——不是還沒做，是這一層做不到。寫死在這裡，因為它們不會從原始碼長出來。
+# Structurally impossible here: not "not done yet", but beyond this layer. Hard-coded because source cannot reveal it.
 CANNOT_DO = [
-    ("改變模型本身的能力或權重", "這是配置層，只能改模型讀到什麼，不能改模型是什麼"),
-    ("無人監督的長時間自主執行", "刻意不做：與「人的決策是全域鎖」衝突，見 DESIGN_RATIONALE"),
-    ("對外部世界的預測模型", "沒有模擬環境；行動前的後果推演只能靠模型自己"),
-    ("保證在沒見過的領域做對", "se-acquire 給的是程序，不是保證；結果仍要驗證"),
+    ("Change the abilities or weights of the model itself", "this is a configuration layer; it changes what the model reads, not what the model is"),
+    ("Run autonomously for a long time without supervision", "deliberately not done: it conflicts with 'a person's decision is a global lock', see DESIGN_RATIONALE"),
+    ("Predict the outside world", "there is no simulation environment; thinking through consequences depends on the model"),
+    ("Guarantee correct work in an unfamiliar field", "se-acquire gives a procedure, not a guarantee; results still need verification"),
 ]
 
 
@@ -59,7 +60,7 @@ def _frontmatter(text: str) -> dict:
 
 
 def _eval_coverage() -> dict:
-    """借用 run_eval.py 的覆蓋率判定，不另寫一套。"""
+    """Reuse the coverage verdict in run_eval.py instead of writing another one."""
     p = ROOT / "docs" / "eval" / "run_eval.py"
     if not p.exists():
         return {}
@@ -81,7 +82,7 @@ def skills() -> list[dict]:
         desc = fm.get("description", "")
         out.append({
             "name": name,
-            "summary": re.split(r"[——。]", desc)[0][:60],
+            "summary": re.split(r"(?<=[.。])\s*|——", desc)[0].rstrip(".。")[:90],
             "lines": len(d.read_text(encoding="utf-8").splitlines()),
             "has_references": (d.parent / "references").is_dir(),
             "trigger_eval": cov.get(name, {}).get("verdict", "no_cases"),
@@ -103,7 +104,7 @@ def hooks() -> list[dict]:
         cfg = json.loads((CLAUDE / "settings.json").read_text(encoding="utf-8"))
     except Exception:
         return []
-    by_script = {}  # 一支腳本掛在多個事件上仍是一道 hook（checkpoint.py 掛六個）
+    by_script = {}  # one script on several events is still one hook (checkpoint.py is on six)
     for event, groups in cfg.get("hooks", {}).items():
         for g in groups:
             for h in g.get("hooks", []):
@@ -116,13 +117,13 @@ def hooks() -> list[dict]:
     for entry in by_script.values():
         script = CLAUDE / "hooks" / entry["script"]
         if script.exists():
-            mm = re.search(r'^DEFAULT_MODE\s*=\s*["\'](\w+)["\']', script.read_text(encoding="utf-8"), re.M)
+            mm = re.search(r'(?:^|;)\s*DEFAULT_MODE\s*=\s*["\'](\w+)["\']', script.read_text(encoding="utf-8"), re.M)
             entry["mode"] = mm.group(1) if mm else "always"
     return list(by_script.values())
 
 
 def _scoped(text: str) -> bool:
-    """開頭有 paths: frontmatter 的規則只在讀到符合的檔案時才載入，不算常駐。"""
+    """A rule with paths: in its frontmatter loads only when a matching file is read, so it is not always-on."""
     m = re.match(r"^---\n(.*?)\n---", text, re.S)
     return bool(m and re.search(r"^paths:", m.group(1), re.M))
 
@@ -142,7 +143,7 @@ def lessons() -> dict:
     proj = sorted((ROOT / "docs" / "lessons").glob("[0-9]*.md"))
     fms = [_frontmatter(p.read_text(encoding="utf-8")) for p in proj]
     glob_dir = GLOBAL_HOME / "lessons"
-    glob_n = len(list(glob_dir.glob("G[0-9]*.md"))) if glob_dir.is_dir() else 0  # lessons.py 寫的是 G0001-*.md
+    glob_n = len(list(glob_dir.glob("G[0-9]*.md"))) if glob_dir.is_dir() else 0  # lessons.py writes G0001-*.md
     return {
         "project": len(proj),
         "promoted": sum(1 for f in fms if f.get("outcome") == "promoted"),
@@ -154,25 +155,26 @@ def lessons() -> dict:
 
 
 def known_gaps() -> list[str]:
-    """從 ABLATION.md 的 ⚠／未登記列、以及 eval 覆蓋率讀出已知弱點。"""
+    """Read known weaknesses from the ⚠ / "not registered" rows in ABLATION.md and from eval coverage."""
     gaps = []
     ab = CLAUDE / "ABLATION.md"
     if ab.exists():
         for line in ab.read_text(encoding="utf-8").splitlines():
-            if line.startswith("| `") and ("⚠" in line or "未登記" in line):
-                gaps.append("未實證的常駐規則：" + line.split("|")[1].strip())
+            if line.startswith("| `") and ("⚠" in line or "not registered" in line.lower()):
+                gaps.append("Always-on rule without evidence: " + line.split("|")[1].strip())
     cov = _eval_coverage()
     unmeasured = [k for k, v in cov.items() if not v.get("sufficient")]
     if unmeasured:
-        gaps.append(f"skill 觸發評測覆蓋率不足：{len(unmeasured)}/{len(cov)} 個 unmeasured")
-    # 兩個學習迴圈各自回報。舊版只在 hits 總和為 0 時才報，hits 一變成 3 這個缺口就從自我模型上消失了，
-    # 但升級與候選仍然是 0（2026-09-24 發現）——看的是產出，不是有沒有被碰過。
+        gaps.append(f"Not enough skill trigger evaluation: {len(unmeasured)}/{len(cov)} unmeasured")
+    # Report the two learning loops separately. An older version reported only when total hits were 0, so the gap
+    # vanished from the self-model once hits reached 3, although promotions and candidates were still 0
+    # (found 2026-09-24). Look at what came out, not at whether something was touched.
     ls = lessons()
     if ls["project"] and ls["promoted"] == 0:
-        gaps.append(f"從經驗學習的迴圈還沒產出升級：{ls['project']} 則 lesson、hits {ls['total_hits']}、"
-                    f"驗證 {ls['validated']}、升級 0 則")
+        gaps.append(f"The learn-from-experience loop has not produced a promotion yet: {ls['project']} lessons, "
+                    f"{ls['total_hits']} hits, {ls['validated']} validated, 0 promoted")
     if not candidates():
-        gaps.append("學習新技能的迴圈零吞吐：0 個候選 skill（入口是 tools/mine.py）")
+        gaps.append("The learn-a-new-skill loop has no throughput: 0 candidate skills (the entry point is tools/mine.py)")
     return gaps
 
 
@@ -193,25 +195,25 @@ def summary(m: dict) -> str:
     cd, vf = m["can_do"], m["verified"]
     sk = cd["skills"]
     measured = sum(1 for s in sk if s["trigger_eval"] == "measurable")
-    L = [f"# 能力自我模型（commit {m['commit']}，從原始碼生成）", ""]
-    L.append(f"## 我會什麼")
-    L.append(f"- {len(sk)} 個 skill、{len(cd['agents'])} 個 agent、"
-             f"{len(cd['hooks'])} 道 hook、{len(cd['skill_candidates'])} 個候選 skill（未驗證，不會自動載入）")
-    L.append(f"- 常駐規則 {vf['resident_lines']} 行（另有按路徑載入 {vf['scoped_lines']} 行，改動配置時才進 context）")
+    L = [f"# Self-model (commit {m['commit']}, generated from source)", ""]
+    L.append(f"## What I can do")
+    L.append(f"- {len(sk)} skills, {len(cd['agents'])} agents, "
+             f"{len(cd['hooks'])} hooks, {len(cd['skill_candidates'])} candidate skills (unverified, never loaded automatically)")
+    L.append(f"- Always-on rules: {vf['resident_lines']} lines (plus {vf['scoped_lines']} path-scoped lines, loaded only when the setup itself is edited)")
     L.append("")
-    L.append("## 其中驗證過的")
-    L.append(f"- skill 觸發路由：{measured}/{len(sk)} 個達到覆蓋率下限（其餘 unmeasured 或無案例）")
+    L.append("## Which of it is verified")
+    L.append(f"- Skill trigger routing: {measured}/{len(sk)} reach the coverage floor (the rest are unmeasured or have no cases)")
     hk = ", ".join(f"{h['script']}({h['mode']})" for h in cd["hooks"])
-    L.append(f"- 確定性 gate：{hk}")
+    L.append(f"- Deterministic gates: {hk}")
     ls = vf["lessons"]
-    L.append(f"- lessons：專案 {ls['project']} 則、全域 {ls['global']} 則、"
-             f"VALIDATE 過 {ls['validated']} 則、升級 {ls['promoted']} 則")
+    L.append(f"- Lessons: {ls['project']} in the project, {ls['global']} global, "
+             f"{ls['validated']} validated, {ls['promoted']} promoted")
     L.append("")
-    L.append("## 已知缺口（從 ABLATION 與 eval 讀出，不是自評）")
-    L += [f"- {g}" for g in m["known_gaps"]] or ["- （無）"]
+    L.append("## Known gaps (read from ABLATION and eval, not self-assessed)")
+    L += [f"- {g}" for g in m["known_gaps"]] or ["- (none)"]
     L.append("")
-    L.append("## 結構上做不到的")
-    L += [f"- {c['what']}——{c['why']}" for c in m["cannot_do"]]
+    L.append("## What this layer structurally cannot do")
+    L += [f"- {c['what']}: {c['why']}" for c in m["cannot_do"]]
     return "\n".join(L)
 
 

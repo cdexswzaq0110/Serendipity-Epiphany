@@ -1,77 +1,79 @@
-# Skill 觸發評測
+# Skill Trigger Evaluation
 
-維護契約第 8 條（改 skill 要跑觸發測試）的落地處。
+This is where rule 8 of the maintenance contract is carried out (changing a skill means running the trigger test).
 
-第 6 條的落地處是 [`.claude/ABLATION.md`](../../.claude/ABLATION.md)，第 8 條原本沒有——案例集埋在 `se-skill-authoring/references/eval-bar.md` 底下，不可重跑、不可比對。這個目錄補上那個缺口。
+Rule 6 has [`.claude/ABLATION.md`](../../.claude/ABLATION.md). Rule 8 had nothing: the cases were buried under `se-skill-authoring`, could not be rerun and could not be compared. This directory fills that gap.
 
-## 為什麼要有它
+> **Measured with the Chinese edition.** All results recorded here come from 2.x, when the skills, rules and cases were in Chinese. The descriptions and most cases were rewritten in English in 3.0.0 and **have not been measured again** [unverified].
 
-**改 description 是在動路由，而路由沒有量尺就只能憑感覺。** 改完覺得「這樣寫比較清楚」是最危險的判斷——清楚是給人看的，觸發是給模型用的，兩者不必然一致。
+## Why it exists
 
-案例集的作用是**擋住明顯退步**，不是證明改善。10 條、手動、無統計顯著性——別拿它宣稱效果。
+**Changing a description changes routing, and without a ruler you can only go by feel.** "This wording is clearer" is the most dangerous judgement after an edit. Clear is for people, triggering is for the model, and the two do not have to agree.
 
-## 怎麼跑
+The case set **stops obvious regressions**. It does not prove improvement. There are few cases, run by hand, without statistical significance. Do not use it to claim an effect.
+
+## How to run it
 
 ```bash
 python docs/eval/run_eval.py
 ```
 
-每條開一個獨立的 headless session（`claude -p`），抽出實際的 `Skill` 呼叫，比對「該載入／不該載入」，結果寫進 `runs/<時間>-<sha>.json`。
+Each case opens its own headless session (`claude -p`). The runner extracts the real `Skill` calls, compares them with "should load / should not load", and writes the result to `runs/<time>-<sha>.json`.
 
-**前置：`claude` CLI 已安裝並登入。** 沒登入的話程式會偵測到並中止，不會把「未登入」誤算成 FAIL：
+**Required: the `claude` CLI, installed and logged in.** Without a login the program notices and stops instead of counting "not logged in" as a FAIL:
 
 ```bash
 npm install -g @anthropic-ai/claude-code
 claude login
 ```
 
-常用參數：`--list`（只看解析到的案例）· `--runs 1`（快速版）· `--only A`（只跑碰撞組）。
+Common options: `--list` (only show the parsed cases) · `--runs 1` (quick version) · `--only A` (only the collision group).
 
-**每條跑 2 次，兩次都對才算 PASS。** 這不是統計顯著，只是排除單次抖動。
+**Each case runs twice, and only two correct runs count as PASS.** This is not statistical significance. It only rules out a single random miss.
 
-### 為什麼有這支程式
+### Why there is a program
 
-原本的規劃刻意不建 eval 框架，維持手動。**改掉的理由是手動版沒被跑過**——16 個乾淨 session 逐條輸入的成本高到讓「先建量尺」變成永遠的下一步，而那正是 `ABLATION.md` 第一輪遲遲不發生的同一種失敗。
+The original plan deliberately had no evaluation framework and stayed manual. **It changed because the manual version was never run.** Typing cases into 16 clean sessions cost so much that "build the ruler first" stayed the next step forever, which is exactly how the first round of `ABLATION.md` kept not happening.
 
-`lessons/0001` 的失效條件也預告了這件事：「若未來有自動測量常駐面效果的機制，這則的手動流程該被那個機制取代」。
+`lessons/0001` had predicted it in its conditions for becoming invalid: if a mechanism can one day measure the effect automatically, it should replace the manual procedure.
 
-手動流程仍然有效，當作 fallback：開乾淨 session、逐條輸入、記錄實際載入了什麼。
+The manual procedure still works as a fallback: open a clean session, type in the cases one by one, and record what really loaded.
 
-## 判定
+## Verdicts
 
-| 結果 | 條件 |
+| Result | Condition |
 |---|---|
-| **PASS** | 該載入的載入了，**且**「明確不該載入」欄的全都沒載入 |
-| **FAIL** | 其他任何情況——記下實際載入了什麼，那才是有用的資訊 |
+| **PASS** | What should load did load, **and** nothing in the "must not load" column loaded |
+| **FAIL** | Anything else. Write down what really loaded; that is the useful information |
 
-「都沒載入任何 skill」也是 FAIL（案例 1–8 都應該命中某個 skill）。
+"No skill loaded at all" is also a FAIL in groups A and B, where every case should hit some skill.
 
-## 並行派發探測
+## Parallel dispatch probe
 
 ```bash
 python docs/eval/run_eval.py --dispatch
 ```
 
-跑一次真實的雙軸 review，檢查兩個 reviewer thread 有沒有在**同一則訊息**裡一次派出。三個檔位：
+Runs one real two-axis review and checks whether the two reviewer threads were dispatched together in **the same message**. Three outcomes:
 
-| 判定 | 條件 |
+| Verdict | Condition |
 |---|---|
-| **PASS** | 兩個派發出現在同一則訊息 |
-| **FAIL** | 環境會批次工具呼叫，但這兩個被拆開 |
-| **INCONCLUSIVE** | 全程單則訊息最大工具批次 = 1，並行在這裡不可測 |
+| **PASS** | Both dispatches appear in the same message |
+| **FAIL** | The environment does batch tool calls, but these two were split |
+| **INCONCLUSIVE** | The largest batch of tool calls in any message was 1, so parallelism cannot be measured here |
 
-**第三個檔位不是逃生口，是儀器自檢。** headless `claude -p` 目前不批次任何工具呼叫（連 `Read`／`Grep` 都不批），所以它在這個環境永遠回 INCONCLUSIVE——那是真話。**只有兩個檔位的測試會把「測不到」誤報成「壞掉」**，那個錯誤已經實際發生過一次，見 [`../lessons/0003`](../lessons/0003-eval-harness-pitfalls.md)。
+**The third outcome is not an escape hatch. It is the instrument checking itself.** Headless `claude -p` did not batch any tool calls when this was measured (not even `Read` or `Grep`), so there it always answers INCONCLUSIVE, and that is the truth. **A test with only two outcomes reports "cannot be measured" as "broken".** That mistake really happened once; see [`../lessons/0003`](../lessons/0003-eval-harness-pitfalls.md).
 
-互動 session 則已實測可以並行派發【已確認：2026-09-02】。想量它需要另一種方法，本探測涵蓋不到。
+In an interactive session, parallel dispatch was measured and works [confirmed: 2026-09-02]. Measuring it needs another method, which this probe does not cover.
 
-## 什麼時候必須跑
+## When it must run
 
-- 改任何 skill 的 `description`（維護契約 #8）
-- 新增或刪除 skill
-- 消融常駐規則之後——常駐面變少不該讓路由變差
+- You change the `description` of any skill (maintenance contract #8)
+- You add or delete a skill
+- After ablating an always-on rule, because less always-on content should not make routing worse
 
-## 限制（先講清楚，免得日後被當成證據）
+## Limits (stated first, so that nobody uses this as evidence later)
 
-- 10 條案例、手動執行、無統計顯著性
-- 案例是自己寫的，會偏向自己的預期。**用真的說過的話，不要新造漂亮句子**
-- 命中率相同不代表沒有退步，只代表這 10 條沒抓到
+- Few cases, run by hand, no statistical significance
+- The cases are written by us and lean towards our expectations. **Use sentences people really said, not neat new ones**
+- The same hit rate does not mean that nothing regressed, only that these cases did not catch it

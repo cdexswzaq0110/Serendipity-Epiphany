@@ -21,13 +21,13 @@ def main():
     rows=[x for x in gi.read_text(encoding='utf-8').splitlines() if re.match(r'^\| \[G\d+',x)] if gi.is_file() else []
     local=sum(bool(re.match(r'^\| \[L\d+',x)) for x in li.read_text(encoding='utf-8').splitlines()) if li.is_file() else 0
     if not rows and not local:return 0
-    print(f'[Serendipity] 領悟帳本：本專案 {local} 則、跨專案 {len(rows)} 則。')
+    print(f'[Serendipity] Lesson ledger: {local} in this project, {len(rows)} across projects.')
     if rows:
-        print('跨專案（在至少兩個專案各自撞到過的）：')
+        print('Across projects (each one hit independently in at least two projects):')
         for row in rows[:MAX]:
             m=re.match(r'^\| \[(G\d+)\]\([^)]*\) \| ([^|]*)\|',row)
             if m:print(f'  {m.group(1)} {m.group(2)}')
-        if len(rows) > MAX:print(f'  …另有 {len(rows) - MAX} 則，用 lessons.py list --tag <關鍵字> 查')
-    print('任務似曾相識時用 se-epiphany 的召回模式；領域全新時用 se-acquire。')
+        if len(rows) > MAX:print(f'  ... and {len(rows) - MAX} more. Search with lessons.py list --tag <keyword>')
+    print('If the task feels familiar, use the recall mode of se-epiphany. If the field is completely new, use se-acquire.')
     return 0
 if __name__=='__main__':raise SystemExit(main())

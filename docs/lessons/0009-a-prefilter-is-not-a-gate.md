@@ -2,81 +2,66 @@
 id: L0009
 date: 2026-09-22
 outcome: useful
-tags: [hooks, gate, 預篩, 判定]
+tags: [hooks, gate, prefilter, judging]
 anchors:
-  - .claude/hooks/check-router.sh
-  - .claude/hooks/guard-critical.sh
+  - .claude/hooks/check_router.py
+  - .claude/hooks/guard_critical.py
   - .claude/settings.json
 supersedes:
 source: self-observed
 hits: 0
-generalizes_to: 任何「上游過濾器決定要不要執行、下游腳本負責判定」的閘——hook 的 if、CI 的 path filter、webhook 的事件篩選
+generalizes_to: Any gate where an upstream filter decides whether to run and a downstream script decides the verdict, such as a hook's if, a CI path filter or webhook event selection
 validated:
 ---
 
-# 預篩不是判定
+# A prefilter is not a gate
 
-## 觸發情境
+## When this applies
 
-寫一道 Gate，而平台提供了一個「什麼時候才執行它」的過濾欄位——Claude Code hook 的 `if`、
-CI 的 `paths:`、webhook 的事件類型。很自然會把判定條件寫在過濾欄位裡，腳本本身只管檢查。
+You write a gate, and the platform offers a field that filters when it runs: `if` in a Claude Code hook, `paths:` in CI, event types for a webhook. It is natural to put the condition in that field and let the script only do the check.
 
-## 領悟
+## Lesson
 
-**三支 commit 閘（`check-router`、`check-memory`、`guard-branch`）完全不讀指令內容**，
-是否執行全交給 `if: "Bash(git commit*)"`。結果一條不含 `git` 的 Bash 指令被擋下。
+**Three commit gates (`check-router`, `check-memory`, `guard-branch`) did not read the command at all.** Whether they ran depended entirely on `if: "Bash(git commit*)"`. The result: a Bash command without `git` in it was blocked.
 
-實機探測，在 router 故意不一致的狀態下送出 8 種確定跟 commit 無關的指令：【已確認：2026-09-22 本 session】
+A live probe, with the router deliberately inconsistent, sent 8 shapes of commands that clearly had nothing to do with a commit: [confirmed: 2026-09-22, that session]
 
-| 形狀 | 被擋？ |
+| Shape | Blocked? |
 |---|---|
-| `for` 迴圈、`while` 迴圈 | **被擋** |
-| 單純指令、`;`／`&&` 串接、heredoc、`$(...)`、`if`、`git status` | 放行 |
+| `for` loop, `while` loop | **Blocked** |
+| Plain command, `;` or `&&` chains, heredoc, `$(...)`, `if`, `git status` | Allowed |
 
-`if` 對它拆不開的形狀會照樣觸發。**確切原因在 harness 內部，看不到**【未知：查過 hook 設定、
-探測了 8 種形狀；下一步是讀 Claude Code 對 `if` 的解析文件或原始碼】——但修法不依賴原因。
+`if` still fires on shapes it cannot take apart. **The exact cause is inside the harness and cannot be seen** [unknown: checked the hook settings and probed 8 shapes; next would be the Claude Code documentation or source for parsing `if`]. The fix does not depend on the cause.
 
-**反方向的洞更嚴重。** `guard-critical` 早就自己讀指令（它的註解就寫著「不完全依賴 if」），
-可是它認得的「指令位置」只有開頭與 `&&`／`;`／`|` 之後。所以：
+**The hole in the other direction was worse.** `guard-critical` had long read the command itself (its comment even said "does not depend entirely on if"), but the only command positions it knew were the beginning and after `&&`, `;` or `|`. So without a backup tag it **let all of these through** [confirmed: the same new self-test against the old version, 51 / 13]:
 
 - `for b in x; do git branch -D $b; done`
 - `git -C repo reset --hard HEAD`
-- 換行之後的 `git rebase main`
+- `git rebase main` after a newline
 
-在沒有 backup tag 時**全部放行**【已確認：同一份新自測對舊版 51／13】。它是一道 Critical Section 閘。
+And this is the critical section gate.
 
-**補洞時又開了一個反方向的洞。** 把 `do`、換行加進「指令位置」之後，第一個被新版擋下的，
-是我自己描述這次修正的 commit——heredoc 裡的 commit message 寫著 `; do git branch -D`，
-被當成了一條破壞性指令【已確認：本 session，修正前的版本不會擋它】。
-heredoc 內文是資料不是指令，比對前要先去掉；規則因此抽成 `hooks/_command.sh`，四支閘共用一份。
+**Closing that hole opened another in the opposite direction.** After `do` and newlines were added as command positions, the first thing the new version blocked was my own commit describing the fix. The commit message in the heredoc contained `; do git branch -D`, which was taken for a destructive command [confirmed: that session; the version before the fix would not have blocked it]. A heredoc body is data, not a command, and must be removed before matching. The rules were therefore moved into `hooks/_command.sh`, shared by four gates (now `hooks/hooklib.py`).
 
-## 為什麼會撞到
+## Why it happened
 
-過濾欄位用的是跟權限規則一樣的語法，看起來像判定。但它的工作是**省成本**——不用每次 Bash 都
-spawn 一個 shell。省成本的元件被設計成寧可多跑、不可漏跑，所以它的誤差方向是**多觸發**。
+The filter field uses the same syntax as permission rules, so it looks like a decision. Its job is **to save cost**, so that not every Bash call spawns a shell. A cost-saving component is built to run too often rather than too rarely, so its errors go towards **firing too much**.
 
-把判定寫在它身上，就繼承了它的誤差方向。而自己寫的判定，漏掉的是**自己沒想到的形狀**——
-迴圈裡、帶全域選項、換行後。兩個洞的根是同一個：沒有把「指令會長什麼樣」當成需要測試的輸入空間。
+Putting the decision on it inherits that direction of error. A decision you write yourself misses **the shapes you did not think of**: inside loops, with global options, after a newline. Both holes have one root: nobody treated "what can a command look like?" as an input space that needs testing.
 
-## 下次怎麼做
+## Next time
 
-1. **過濾欄位只當預篩。** 判定一律在腳本裡再做一次，讀 `tool_input` 自己決定。
-2. **指令位置要涵蓋控制結構。** 開頭、`&&`、`;`、`|`、換行、`(`、`do`／`then`／`else` 之後。
-   `git` 後面還可能夾全域選項（`-C <dir>`、`-c k=v`）。
-3. **自測要有「同一個壞狀態、不同形狀的指令」**：狀態不一致時，不是 commit 的指令必須放行，
-   迴圈裡的 commit 必須照擋。只測 `git commit -m x` 一種形狀，兩個方向的洞都看不到。
-4. **新自測要先對舊版跑一次，看到紅燈。** 這次舊版 51／13——沒有這一步，無法證明案例抓得到問題。
-5. **放寬比對之後，拿最常見的真實輸入重跑一次。** 這個 repo 最常見的 Bash 呼叫就是「用 heredoc 寫
-   commit message」，而 commit message 常常在描述 git 操作。自測只放人工短句，這個退步抓不到；
-   是真實 commit 撞到的。
+1. **Use the filter field only as a prefilter.** Always decide again in the script, from `tool_input`.
+2. **Command positions must include control structures:** the beginning, after `&&`, `;`, `|`, newline, `(`, and `do`, `then` or `else`. Global options may follow `git` too (`-C <dir>`, `-c k=v`).
+3. **The self-test needs different shapes in the same bad state.** With an inconsistent state, anything that is not a commit must pass, and a commit inside a loop must still be blocked. Testing only `git commit -m x` shows neither hole.
+4. **Run a new self-test against the old version first and see it turn red.** Here the old version gave 51 / 13. Without that step you cannot prove that the cases catch anything.
+5. **After widening a match, rerun it on the most common real input.** The most common Bash call in this repo writes a commit message through a heredoc, and those messages often describe git operations. The self-test contained only short artificial commands and could not catch this regression. A real commit did.
 
-## 失效條件
+## Invalid when
 
-- 若 Claude Code 的 `if` 改成對複合指令逐段精確比對、且文件明示誤差方向，第 1 點仍成立（預篩就是預篩），
-  但「迴圈會誤觸發」這個具體事實失效。
-- 若 hook 改成讀結構化的 shell AST（而不是對 JSON 字串做 regex），第 2 點被取代。
+- `if` in Claude Code matches each segment of a compound command exactly and documents its direction of error: point 1 still holds (a prefilter is a prefilter), but the fact that loops misfire no longer does.
+- Hooks read a structured shell AST instead of matching a regex on a JSON string: that replaces point 2.
 
-## 已知殘餘
+## Known remainder
 
-`-m "...; git reset --hard ..."` 這種**引號內**的敘述仍會被 `guard-critical` 誤擋（修正前也會）。
-沒有處理：誤擋的代價是多打一個 backup tag，漏擋的代價是無法復原——這道閘的誤差方向刻意偏擋。
+A description **inside quotes** such as `-m "...; git reset --hard ..."` is still wrongly blocked by `guard-critical` (as it was before). It was left alone: a false block costs one extra backup tag, and a miss costs something you cannot recover. This gate errs towards blocking on purpose.

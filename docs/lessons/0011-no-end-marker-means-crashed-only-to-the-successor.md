@@ -2,77 +2,59 @@
 id: L0011
 date: 2026-09-23
 outcome: useful
-tags: [斷點續跑, 中斷偵測, hooks, 分散式]
+tags: [resume, interruption detection, hooks, distributed systems]
 anchors:
   - .claude/tools/checkpoint.py
-  - .claude/hooks/checkpoint.sh
+  - .claude/hooks/checkpoint.py
 supersedes:
 source: self-observed
 hits: 0
-generalizes_to: 任何靠「沒看到結束訊號」判定失敗的機制——心跳逾時、租約、未收到 ack、日誌沒有 commit 標記
+generalizes_to: Any mechanism that infers failure from "no end signal seen", such as heartbeat timeouts, leases, missing acks or a log without a commit marker
 validated:
 ---
 
-# 沒有結束標記，只在接手的人眼裡才代表「掛了」
+# No end marker means "crashed" only in the eyes of whoever takes over
 
-## 觸發情境
+## When this applies
 
-設計中斷偵測：用「有開始、沒有結束」來判斷一段工作是不是被打斷。
-例如 agent 的回合有工具呼叫、但沒有 `Stop`；任務有 started、沒有 finished。
+You design interruption detection from "it started and never ended". For example, an agent's turn has tool calls but no `Stop`, or a task has started and not finished.
 
-## 領悟
+## Lesson
 
-`checkpoint.py` 的第一版規則是：**最後一個動過工作樹的 session，回合沒有 `turn_end` → 中斷。**
-新 session 開工時用這條，完全正確【已確認：端到端，真的殺掉一個 session，新 session 答對中斷前的要求與檔案歸屬】。
+The first rule in `checkpoint.py` was: **the last session that touched the working tree has no `turn_end` for its turn, so it was interrupted.** Used when a new session starts, that is completely right [confirmed: end to end, a session was really killed, and a new one correctly named the last request and who owned which files].
 
-同一條規則也用在 `UserPromptSubmit`——同一個 session 的下一則訊息。
-上線後第一個誤報就發生在我自己身上：背景評測完成，系統把完成通知當成一則訊息送進來，
-而我的回合**還在跑**，當然還沒有 `turn_end`。記錄器判定中斷，印出一份「斷點簡報」，
-還把我剛用 Write 寫的檔案指認成「別人改的」（那次寫入的背景紀錄還沒跑完）【已確認：本 session】。
+The same rule was also used on `UserPromptSubmit`, the next message in the same session. The first false alarm after release happened to me. A background evaluation finished, the system delivered the notice as a message, and my turn was **still running**, so of course there was no `turn_end`. The recorder concluded that I had been interrupted, printed a checkpoint briefing, and identified a file I had just written with Write as "changed by someone else", because the background record of that write had not finished [confirmed: that session].
 
-**「沒有結束標記」有兩種解讀：掛了，或還在跑。** 分辨它們的不是標記本身，是**誰在看**：
+**"No end marker" can be read two ways: crashed, or still running.** What separates them is not the marker but **who is looking**:
 
-| 觀察者 | 沒有結束標記代表 |
+| Observer | No end marker means |
 |---|---|
-| 另一個 session（前一個已經不在了） | 掛了——它不可能再補上結束 |
-| 同一個 session（自己還活著） | 很可能還在跑——訊息可以插在回合中間 |
+| Another session (the previous one is gone) | Crashed. It can never add the ending |
+| The same session (itself alive) | Probably still running. Messages can arrive in the middle of a turn |
 
-同一個觀察者要判定自己「剛才被打斷」，只能信**正面的失敗訊號**（`StopFailure`），不能信訊號的缺席。
+To decide whether it was itself interrupted, an observer can trust only a **positive failure signal** (`StopFailure`), never the absence of one.
 
-**而且「另一個 session」這一格也不安全。** 修完上面那個之後查日誌，發現前兩輪觸發評測的
-**20 個 session 每一個都收到了 `[斷點]` 簡報**【已確認：日誌裡 20 個 session 各有一筆 `brief`】——
-它們是「另一個 session」，看到我這個還開著的 session 沒有 `turn_end`，就判定它當機了。
-簡報裡點名 `se-resume`，於是 `se-resume` 的觸發評測被自己的斷點機制汙染，兩輪結果都作廢。
+**And even "another session" is not safe.** After fixing the case above I checked the journal. In the first two rounds of trigger evaluation, **all 20 sessions had received a checkpoint briefing** [confirmed: one `brief` for each of the 20 sessions]. They were "another session". They saw that my open session had no `turn_end` and concluded that it had crashed. The briefing names `se-resume`, so the trigger evaluation of `se-resume` was contaminated by its own checkpoint mechanism, and both rounds had to be thrown away.
 
-最後的解法不是更聰明的推論，是**不推論**：hook 繼承 Claude Code 的環境，每筆事件記下 `CLAUDE_PID`，
-沒有結束標記時直接問作業系統那個程序還在不在（Windows 用 `OpenProcess`＋`GetExitCodeProcess`；
-**不能**用 `os.kill(pid, 0)`——在 Windows 上它會真的把程序殺掉）。
-身分也從 session 改成程序：同一個 session 被 `--resume` 起來是新程序，舊程序的事件才是「上一段」。
+The final solution was not a smarter inference. It was **not to infer**. A hook inherits the environment of Claude Code, so each event records `CLAUDE_PID`. With no end marker, it asks the operating system whether that process still exists (`OpenProcess` + `GetExitCodeProcess` on Windows; **never** `os.kill(pid, 0)`, which really kills the process there). Identity changed from the session to the process as well: a session reopened with `--resume` is a new process, and the old process's events are "the previous stretch".
 
-## 為什麼會撞到
+## Why it happened
 
-自測裡的每一個事件都是一個接一個餵進去的，回合之間乾乾淨淨；真實的 session 裡，
-訊息、背景 hook、工具呼叫是交錯的。這是分散式系統裡「分不出 crashed 與 slow」的老問題，
-換了一個形狀出現——而我在同一份設計裡，把它用在一個「對方其實就是自己」的地方。
+In the self-test every event was fed in one after another, with clean gaps between turns. In a real session, messages, background hooks and tool calls interleave. It is the old problem of distributed systems, telling crashed from slow, in another shape. I had used the rule in a place where the other party was in fact myself.
 
-## 下次怎麼做
+## Next time
 
-1. **用缺席判定失敗之前，先找有沒有活性可以直接查**（程序表、租約持有者、連線狀態）。
-   能查就查，不要推論——這次推論錯了兩次，查一次就對了。
-2. **查不到活性時**：觀察者跟被觀察者是同一個還活著的東西，缺席就不算數；
-   活著的一方只信正面的失敗訊號（錯誤事件、非零退出碼），不從沉默推論自己死過。
-3. **背景寫入與同步讀取會賽跑。** 同步的讀方看到的是「最後一筆已完成的背景寫入」，不是「最後一個動作」。
-   拿它做歸屬判斷時，錯的方向要是安全的（把自己的誤認成別人的 → 多問一次，不是覆蓋別人的）。
-4. **在自己的真實 session 裡開著它跑一輪。** 自測餵的是乾淨的序列，這個誤報是 dogfooding 才看得到的。
-5. **會注入 context 的機制上線後，重新檢查所有量測。** 評測 session 也會收到注入；
-   注入的內容若點名了被測的東西，量到的就是注入，不是被測物（同一類：G0001、L0003）。
+1. **Before inferring failure from absence, look for a way to query liveness directly** (process table, lease holder, connection state). If you can query, do not infer. The inference was wrong twice; one query was right.
+2. **If liveness cannot be queried:** when observer and observed are the same living thing, absence does not count. The living side trusts only positive failure signals (an error event, a non-zero exit code) and never concludes from silence that it died.
+3. **Background writes and synchronous reads race.** A synchronous reader sees "the last finished background write", not "the last action". When you use it to decide ownership, make the error go in the safe direction: mistaking your own work for someone else's costs one question, not somebody's file.
+4. **Run it for a round in your own real session.** The self-test feeds a clean sequence. Only dogfooding shows this false alarm.
+5. **After releasing anything that injects context, recheck every measurement.** Evaluation sessions receive the injection too. If it names the thing under test, you measure the injection and not the thing (same class: G0001, L0003).
 
-## 失效條件
+## Invalid when
 
-- 若 Claude Code 提供「回合開始」事件或在 hook payload 裡標示回合是否進行中，第 1 點可以改成直接查詢，不必推論。
+- Claude Code offers a "turn started" event or says in the hook payload whether a turn is running: point 1 becomes a direct query.
 
-## 同一輪的其他觀察（未升級為獨立 Lesson）
+## Other observations from the same round (not separate lessons)
 
-- **append-only 日誌的殘缺行會連坐下一筆。** 讀方跳過殘缺行不夠：寫方如果直接接著寫，新的一筆會跟殘缺行
-  黏成同一行，一起變成殘缺。寫之前先檢查結尾是不是換行【已確認：自測抓到，修正前「用量上限」那條測試失敗】。
-- 自我模型又數錯一次：`checkpoint.sh` 掛在六個事件上，hook 數從 7 變 12。照 L0010 第 2 點加了對照測試。
+- **A damaged line in an append-only journal takes the next entry with it.** Skipping damaged lines when reading is not enough. If the writer simply continues, the new entry joins the damaged line and is lost too. Check that the file ends with a newline before writing [confirmed: caught by the self-test; before the fix the usage-limit test failed].
+- The self-model miscounted again: `checkpoint.sh` is registered on six events, and the number of hooks went from 7 to 12. A cross-check test was added, following point 2 of L0010.

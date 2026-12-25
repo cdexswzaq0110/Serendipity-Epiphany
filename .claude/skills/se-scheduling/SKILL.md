@@ -1,229 +1,228 @@
 ---
 name: se-scheduling
-description: 任務分解、執行派發與平行協調的完整程序——把工作縱切成可獨立驗證的 Process，更小的並行單元切成 Thread，建立 Ready Queue 與寫入鎖，選派發單位、驗證結果、收斂交付。當要分解一項工作、要平行處理多個子任務、要決定某件事該自己做還是派出去、要協調多個 Agent 或多個 CLI、或平行工作出現死結、飢餓與寫入衝突時使用。
+description: The full procedure for breaking down work, dispatching it and coordinating parallel execution. Cuts work vertically into independently verifiable Processes and smaller parallel Threads, builds a ready queue and write locks, chooses execution units, verifies results and converges on delivery. Use when breaking work down, handling several subtasks in parallel, deciding whether to do something yourself or send it out, coordinating several agents or CLIs, or when parallel work hits deadlock, starvation or write conflicts.
 metadata:
   tier: extended
 ---
 
-# Scheduling — 任務分解、執行派發、平行協調
+# Scheduling
 
-執行模型的完整語彙在 [`../../EXECUTION_MODEL.md`](../../EXECUTION_MODEL.md)；常駐約束在 [`../../rules/dispatch.md`](../../rules/dispatch.md)。本檔是**操作程序**。
+The full vocabulary of the execution model is in [`../../EXECUTION_MODEL.md`](../../EXECUTION_MODEL.md). The always-on constraints are in [`../../rules/dispatch.md`](../../rules/dispatch.md). This file is the **operating procedure**.
 
-進入本 skill 時，你是 **Scheduler**。你擁有熱路徑：分解、派發、驗證、收斂。**你不做 Worker 級的工作，也不透過 Supervisor 執行。**
+When you enter this skill you are the **Scheduler**. You own the hot path: decompose, dispatch, verify, converge. **You do not do Worker-level work, and you do not execute through the Supervisor.**
 
-執行單元只有三層，沒有第四種：
+There are exactly three levels of execution unit:
 
 ```
-Process   可獨立派發、獨立驗證的執行單元（完整 context 隔離）
-  └─ Thread     Process 內可平行的更小單元（唯讀或無寫入衝突）
-       └─ Coroutine  同 context 載入的方法（無隔離、無平行）
+Process   A unit that can be dispatched and verified on its own (full context isolation)
+  └─ Thread     A smaller unit that can run in parallel inside a Process (read-only or no write conflict)
+       └─ Coroutine  A method loaded into the same context (no isolation, no parallelism)
 ```
 
 ---
 
-## Phase 0 — Frame（不可跳過）
+## Phase 0: Frame (cannot be skipped)
 
-在派任何東西出去之前，先講清楚三件事：
+Before dispatching anything, state three things:
 
-1. **交付物**是什麼。
-2. **3 到 5 條可檢查的成功條件**。太模糊到寫不出來 → 問一個問題然後停，別開始派發。
-3. **預算**：大約幾次派發、幾次外部查證。形狀參考：`子任務數 × 2 次派發 ＋ 5 次 Supervisor 諮詢`。
+1. **The deliverable.**
+2. **3 to 5 checkable success conditions.** If the request is too vague to write them, ask one question and stop. Do not start dispatching.
+3. **The budget:** roughly how many dispatches and outside lookups. A starting point: `subtasks × 2 dispatches + 5 Supervisor consultations`.
 
-> 預算不是硬上限，是**超支不得靜默**的門檻。用完就停下來報告，讓人決定加碼或收斂。
+> The budget is not a hard limit. It is the point beyond which overspending **may not be silent**. When it runs out, stop and report, and let a person decide whether to add more or wrap up.
 
-同時做 **Connection 探測**（一次做完，不要邊跑邊發現）：哪些 CLI 在、哪些 MCP 活著、哪些 API key 有設、平台可用並行數多少。缺哪一個就當場說清楚怎麼補，並宣告會走哪條降級路徑。細節走 `se-preflight`。
+Also **probe your connections**, all at once and not as you go: which CLIs exist, which MCP servers are alive, which API keys are set, how much the platform can run in parallel. If something is missing, say how to fix it and which fallback you will use. For details see `se-preflight`.
 
 ---
 
-## Phase 1 — 任務分解
+## Phase 1: Decompose
 
-把工作縱切成短小、完整、可獨立驗證的 **Process**。**縱切穿過所有層**，不要橫切（先做完 schema 層再做 API 層）——橫切的每一層都不能獨立驗證。
+Cut the work vertically into short, complete, independently verifiable **Processes**. **Cut through every layer.** Do not cut horizontally (all the schema first, then the API), because no horizontal layer can be verified on its own.
 
-### 四判準
+### Four criteria
 
-1. **完整** — 交付一個端到端可觀察的結果，不是只完成單一技術層。
-2. **可獨立驗證** — 有能直接觀察或重現的驗收條件。
-3. **裝得進一個新 Process** — 從零 context 開始，讀完該讀的還做得完。
-4. **接縫已定** — 測試放哪已經確認過。
+1. **Complete:** it delivers a result observable end to end, not one technical layer.
+2. **Independently verifiable:** its acceptance criteria can be observed or reproduced directly.
+3. **Fits in a new Process:** starting from zero context, it can read what it needs and still finish.
+4. **Seams settled:** where the tests go is already confirmed.
 
-裝不進就往下拆；無法獨立驗證的就往上合併。
+If it does not fit, split it further. If it cannot be verified on its own, merge it upward.
 
-### 寫規格之前：不熟這個 codebase 的話
+### Before writing a spec for an unfamiliar codebase
 
-**意圖清楚、但不知道這個 repo 的慣例長什麼樣**時，不要憑印象寫驗收條件——派一個唯讀 Thread（`thread-scout`）先回報相鄰實作、既有 pattern 與測試放哪，再據此寫規格。
+When **the intent is clear but you do not know this repo's conventions**, do not write acceptance criteria from imagination. Send a read-only Thread (`thread-scout`) to report neighbouring implementations, existing patterns and where tests live. Then write the spec.
 
-界線：這招只補**codebase 知識**。**「講不出做完長什麼樣」不在這裡解決**——那是意圖還沒成形，走 `se-discovery`（撥霧）或 `se-clarify`（被逼問），不是叫 agent 替你決定要什麼。
+The limit: this only fills in **codebase knowledge**. **"I can't say what done looks like" is not solved here.** That intent has not formed yet. Use `se-discovery` or `se-clarify`; do not ask an agent to decide what you want.
 
-### Process 規格
+### Process spec
 
-完整模板見 [`templates/PROCESS_SPEC.md`](../../../templates/PROCESS_SPEC.md)。最小形式：
+The full template is [`templates/PROCESS_SPEC.md`](../../../templates/PROCESS_SPEC.md). The minimum form:
 
 ```markdown
-# P<NN> — <標題>
+# P<NN> - <title>
 
-- Depends on：無 ／ P<NN>
-- Write lock：無 ／ <實際會寫入的檔案、模組、共用資源>
-- 建議派發單位：Process ／ Thread ／ Coroutine
+- Depends on: none / P<NN>
+- Write lock: none / <files, modules or shared resources actually written>
+- Suggested unit: Process / Thread / Coroutine
 
-## 交付成果
-從使用者或系統行為描述這個 Process 完成後實際成立的結果。
+## Deliverable
+What is true once this Process is done, described as user or system behaviour.
 
-## 驗收條件
-- 可觀察、可操作、可重現的判定方式。
+## Acceptance criteria
+- An observable, operable, reproducible way to judge it.
 
-## 內部 Thread（可省略）
-這個 Process 內可平行的唯讀子工作。寫入範圍相交的不要列。
+## Internal Threads (optional)
+Read-only subtasks that can run in parallel inside this Process. Do not list any with overlapping writes.
 ```
 
-### 依賴最小化（最常做錯的一步）
+### Minimize dependencies (the step done wrong most often)
 
-**分解完成前必須最大化初始 Ready Processes。**
+**Before decomposition is finished, maximize the number of initially ready Processes.**
 
-不得因為以下理由建立 `Depends on`：
+Do not create a `Depends on` because of:
 
-- 編號或建議順序
-- 共用唯讀程式碼
-- 尚未查證的「可能會衝突」
+- Numbering or a suggested order
+- Shared read-only code
+- An unchecked "might conflict"
 
-只有**後一個確實需要前一個的產物或決策**時才是真依賴。
+It is a real dependency only when **the later one needs something the earlier one produces or decides**.
 
-> **寫入衝突不是依賴，是 Mutex。**
-> 兩個 Process 都要改 `src/auth/session.ts` → 標同一把鎖，讓排程器序列化它們，**不要串成 `Depends on` 鏈**。
-> 差別在：**鎖只是不能同時跑，依賴是順序固定。** 錯標成依賴會憑空製造一條假的關鍵路徑。
+> **A write conflict is not a dependency. It is a mutex.**
+> If two Processes both change `src/auth/session.ts`, give them the same lock and let the scheduler run them one after the other. **Do not chain them with `Depends on`.**
+> The difference: **a lock means they cannot run at the same time; a dependency means the order is fixed.** Marking a lock as a dependency invents a false critical path.
 
-### 什麼時候往下切成 Thread
+### When to split into Threads
 
-一個 Process 內部，**不寫入工作樹**或**寫入範圍互不相交**的子工作可以並行成 Thread：
+Inside one Process, subtasks that **do not write to the working tree** or whose **writes never overlap** can run in parallel as Threads:
 
-| 適合 Thread | 不適合（留在 Process 內序列做） |
+| Suits a Thread | Does not (keep it sequential inside the Process) |
 |---|---|
-| 廣度搜尋、定位 | 任何會寫工作樹且範圍相交的 |
-| 多軸審查（Spec／Standards） | 需要看到前一步結果才能開始的 |
-| 多來源查證 | 會動 Schema、Migration、Lockfile 的 |
+| Broad search, locating things | Anything that writes to overlapping parts of the working tree |
+| Multi-axis review (Spec, Standards) | Anything that needs the previous step's result to start |
+| Checking several sources | Anything that touches a schema, migration or lockfile |
 
-### 驗收條件的最低標
+### Minimum standard for acceptance criteria
 
-- 「完成實作」不是驗收條件，那只是在宣稱做完。
-- 「測試通過」可以作為**證據**，但不能取代功能本身應達成的結果。
-- 有使用者介面的，驗收條件必須包含實際操作流程，不能只有 API 回應。
+- "Implementation complete" is not an acceptance criterion. It only claims to be done.
+- "Tests pass" can be **evidence**, but it does not replace the result the feature should achieve.
+- If there is a user interface, the criteria must include an actual walkthrough, not just API responses.
 
 ---
 
-## Phase 2 — 建 Ready Queue
+## Phase 2: Build the ready queue
 
 ```
-Ready Queue = { Process | Depends on 全數完成 ∧ 所需鎖全部可取得 }
+Ready Queue = { Process | every Depends on is complete ∧ every lock it needs is available }
 ```
 
-派發規則：
+Dispatch rules:
 
-- **Ready 的全部立即派發，用滿平台可用並行數。** 不自行保守限制。
-- 少量修改重疊不必直接改成循序——只要能隔離工作，且有明確的合併、驗證與回復方式，就可以並行。
-- 只有**真前置依賴、無法隔離的共享資料、Critical Section、平台硬性限制**才序列化。
-- 每個 Process 完成、受阻或釋放寫入範圍後，**立即重算 Ready Queue** 並派出新解鎖的工作。
+- **Dispatch everything that is ready, using all the parallelism the platform allows.** Do not hold back to be conservative.
+- A small overlap in changes does not force you to run in sequence. If the work can be isolated and there is a clear way to merge, verify and undo, run in parallel.
+- Serialize only for **a real dependency, shared data that cannot be isolated, a critical section, or a hard platform limit**.
+- Whenever a Process finishes, is blocked or releases its write scope, **recalculate the ready queue at once** and dispatch what was unlocked.
 
-### 死結與飢餓
+### Deadlock and starvation
 
-| 症狀 | 處置 |
+| Symptom | Fix |
 |---|---|
-| 兩個 Process 互相等對方的產物（deadlock） | 依賴標錯了，或分解切錯了。拆依賴或合併成一個 |
-| 某個 Process 永遠被判定為衝突而排不到（starvation） | 它的寫入範圍太寬。拆小，或安排一段獨占時間窗 |
-| Ready Queue 一直是空的 | 依賴鏈拉成了直線。回 Phase 1 重拆 |
+| Two Processes wait for each other's output (deadlock) | A dependency is mislabelled or the cut is wrong. Split the dependency or merge them |
+| A Process is always judged in conflict and never runs (starvation) | Its write scope is too wide. Split it, or give it an exclusive time slot |
+| The ready queue is always empty | The dependencies form a straight line. Return to Phase 1 and cut again |
 
 ---
 
-## Phase 3 — 派發
+## Phase 3: Dispatch
 
-### 選單位
+### Choose the unit
 
 ```
-需要隔離嗎？
-├─ 不需要 ──────────────────────── Coroutine（載 skill，自己做）
-└─ 需要
-   ├─ 只讀，不寫工作樹 ──────────── Thread
-   └─ 要寫工作樹或要換乾淨 context ─ Process
+Does it need isolation?
+├─ No ──────────────────────────────────────── Coroutine (load the skill and do it yourself)
+└─ Yes
+   ├─ Read-only, no writes to the tree ─────── Thread
+   └─ Writes to the tree, or needs a clean context ── Process
 ```
 
-**首次派發前必讀** [`references/dispatch-contracts.md`](references/dispatch-contracts.md)：派發資料清單、Worker 契約全文、派發紀錄欄位、難度選模、升級階梯、降級模式。
+**Before the first dispatch, read** [`references/dispatch-contracts.md`](references/dispatch-contracts.md): what to send, the full Worker contract, what to record, choosing a model by difficulty, the escalation ladder and degraded mode.
 
-三條在這裡就要記住的：
+Three things to remember here:
 
-- 每次派發**前**記錄實際 Agent／CLI／模型／推理強度。取不到就記 `unknown`，**不得把預期值當成執行證據**（`core-rules` 第 4 條）。
-- 寫入鎖是**邊界宣告**，不是檔案白名單。
-- Reviewer **不依難度換模型**——難度路由是為了省成本，審查的成本省錯地方會讓整條流程的保證失效。
+- **Before** each dispatch, record the actual agent, CLI, model and reasoning effort. If you cannot get a value, write `unknown`. **An expected value is not evidence of execution** (core rule 4).
+- A write lock is a **boundary declaration**, not a file allowlist.
+- Reviewers **do not switch models by difficulty**. Routing by difficulty saves money, and saving it on review invalidates the guarantee of the whole workflow.
 
 ---
 
-## Phase 4 — 驗證
+## Phase 4: Verify
 
-**驗證必須碰到交付物本身。**
+**Verification must touch the deliverable itself.**
 
-grep 一下 README、測一個相鄰的東西、印出 `True` 然後 exit 0、再確認一次檔案存在——**這些都證明不了任何事**。跑真正的指令，讀真正的輸出。
+Grepping the README, testing something next door, printing `True` and exiting 0, or checking once more that a file exists: **none of these prove anything**. Run the real command and read the real output.
 
-各種交付物「碰到它」具體是什麼、要留哪種證據，見 [`references/verification-surfaces.md`](references/verification-surfaces.md)。
+For what "touching it" means for each kind of deliverable, and which evidence to keep, see [`references/verification-surfaces.md`](references/verification-surfaces.md).
 
-每個結果三選一：
+Each result gets one of three verdicts:
 
-| 判定 | 意義 | 動作 |
+| Verdict | Meaning | Action |
 |---|---|---|
-| **PASS** | 對照它自己的驗收條件成立，有可重現證據 | 釋放鎖，重算 Ready Queue |
-| **FIX** | 沒成立 | **重新派發，指名具體失敗**。不得手動補丁一個實質失敗 |
-| **ESCALATE** | 超出成功條件、或第二次驗證失敗 | 升級 Supervisor 或交給人 |
+| **PASS** | It meets its own acceptance criteria, with reproducible evidence | Release its locks and recalculate the ready queue |
+| **FIX** | It does not | **Dispatch again, naming the specific failure.** Do not hand-patch a substantial failure |
+| **ESCALATE** | It falls outside the success conditions, or verification failed twice | Escalate to the Supervisor or a person |
 
-**不得默默接受部分通過。**
+**Never silently accept a partial pass.**
 
-多個 Worker 結果衝突時：**顯式解決，不取平均。** 依證據優先序判斷 —
+When Workers' results conflict, **resolve it explicitly; do not take the average.** Judge by this order of evidence:
 
-1. 可重現失敗，以及安全或資料風險
-2. 核准的規格與驗收條件
-3. ADR、正式標準與公開契約
-4. 測試、型別與執行證據
-5. 工程經驗與 code smell
+1. Reproducible failures, and security or data risks
+2. Approved specs and acceptance criteria
+3. ADRs, formal standards and public contracts
+4. Tests, types and execution evidence
+5. Engineering experience and code smells
 
-個人偏好不能單獨成立結論。
-
----
-
-## Phase 5 — 升級 Supervisor（承諾邊界）
-
-Supervisor 是**最強推理模型的唯讀 Thread**（`agents/thread-supervisor`）。它做策略、分解批判、風險、品味。**它從不執行。**
-
-四種情況才升級，其餘時候不進熱路徑：
-
-1. 兩個 Worker 的結果互相矛盾，且超出已提供的 context
-2. 同一個子任務驗證失敗兩次
-3. 判斷落在成功條件之外
-4. 計畫需要結構性改變
-
-另有兩次**強制諮詢**：計畫定案前（分解批判）、交付物成形後（品味與風險）。
-每次諮詢後說明：**改了什麼、駁回了什麼**。
+Personal preference alone does not support a conclusion.
 
 ---
 
-## Phase 6 — 收斂
+## Phase 5: Escalate to the Supervisor
 
-- **Barrier**：所有 Process PASS 之後，才對照原始需求做一次總驗收。逐個宣稱完成不等於整體成立。
-- 有可操作介面的，實際開起來走一次主要流程；自動化測試與 API 呼叫只能是補充。做不到就直說做不到，**不宣稱通過**（對照表：[`references/verification-surfaces.md`](references/verification-surfaces.md)）。
-- 收尾走 `se-spec-review` → `se-quality-review` → `se-branch-lifecycle` → `se-epiphany`。
+The Supervisor is a **read-only Thread running the strongest reasoning model** (`agents/thread-supervisor`). It handles strategy, critique of the decomposition, risk and taste. **It never executes.**
+
+Escalate in only four cases. Otherwise keep it off the hot path:
+
+1. Two Workers' results contradict each other beyond the context you have.
+2. The same subtask has failed verification twice.
+3. A judgement falls outside the success conditions.
+4. The plan needs a structural change.
+
+There are also two **mandatory consultations**: before the plan is final (critique the decomposition) and once the deliverable takes shape (taste and risk). After each one, say **what you changed and what you rejected**.
 
 ---
 
-## 狀態板
+## Phase 6: Converge
 
-每個派發步驟後印一行，讓人不用問就知道現在在哪：
+- **Barrier:** only after every Process has a PASS, do one overall acceptance against the original request. Each part claiming completion does not make the whole work.
+- If there is an interface to operate, actually open it and walk through the main flow. Automated tests and API calls only supplement this. If you cannot, say so, and **do not claim a pass** (see [`references/verification-surfaces.md`](references/verification-surfaces.md)).
+- Finish with `se-spec-review`, then `se-quality-review`, `se-branch-lifecycle` and `se-epiphany`.
+
+---
+
+## Status board
+
+After each dispatch step print one line per unit, so nobody has to ask where things stand:
 
 ```
-T2: FIX → PASS | claude→codex | 重試 1 次
-P4: DISPATCHED | opus-5/high | 鎖: src/auth/**
-P5: BLOCKED    | 等 P4 | 原因: 需要 P4 的 schema 決策
+T2: FIX → PASS | claude→codex | 1 retry
+P4: DISPATCHED | opus-5/high | lock: src/auth/**
+P5: BLOCKED    | waiting for P4 | reason: needs P4's schema decision
 ```
 
-欄位：單位＋編號、狀態（PENDING／DISPATCHED／PASS／FIX／ESCALATED／BLOCKED）、實際派發路徑、重試次數、持有或等待的鎖。
+Fields: unit and number, status (PENDING, DISPATCHED, PASS, FIX, ESCALATED, BLOCKED), actual dispatch path, retries, locks held or awaited.
 
-## 完成條件
+## Done when
 
-- 每個 Process 都有可判定的交付成果與驗收條件，且有可重現證據。
-- 依賴只有真依賴；寫入衝突標成鎖不標成依賴。
-- 所有派發都記錄了實際配置（取不到記 `unknown`）。
-- 總驗收已對照原始需求跑過。
-- 預算若超支，已停下來報告過。
+- Every Process has a judgeable deliverable and acceptance criteria, with reproducible evidence.
+- Dependencies are all real, and write conflicts are marked as locks.
+- Every dispatch recorded its actual configuration (`unknown` where unavailable).
+- The overall acceptance was run against the original request.
+- If the budget was exceeded, work stopped and it was reported.

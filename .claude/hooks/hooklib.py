@@ -1,4 +1,4 @@
-"""Serendipity hooks 共用函式（Python 3.11 標準庫）。"""
+"""Shared functions for the Serendipity hooks (Python 3.11 standard library)."""
 from __future__ import annotations
 
 import hashlib
@@ -36,7 +36,7 @@ def read_payload(require_tool: bool = True) -> tuple[str, dict[str, Any]]:
     raw = sys.stdin.read()
     value = json.loads(raw)
     if not isinstance(value, dict) or (require_tool and not isinstance(value.get("tool_name"), str)):
-        raise HookFailure("payload 格式不正確")
+        raise HookFailure("invalid payload format")
     return raw, value
 
 
@@ -46,7 +46,7 @@ def command(payload: dict[str, Any]) -> str:
 
 
 def strip_heredocs(text: str) -> str:
-    """移除 heredoc 內文；保留宣告行，未結束時丟棄其後內容。"""
+    """Remove heredoc bodies. Keep the line that opens one, and drop everything after it if it never closes."""
     lines = text.splitlines(keepends=True)
     out: list[str] = []
     active: tuple[str, bool] | None = None
@@ -72,11 +72,12 @@ SEGMENT_END = re.compile(r"&&|\|\||[;|\n)]")
 
 
 def is_git_cmd(command_text: str, subcommand_regex: str) -> bool:
-    """判定 git 是否出現在 shell 指令位置，且子指令符合 regex（main 的 _command.sh，docs/lessons/0009）。
+    """Whether git appears where the shell expects a command and its subcommand matches the regex (docs/lessons/0009).
 
-    每一個出現在指令位置的 git 都要看：`git add . && git commit` 的第二個才是 commit。
-    只看這一段指令（到 && || ; | 換行 ) 為止），跳過全域選項（-C <dir>、-c k=v、--no-pager）。
-    區分大小寫：`branch -d` 是安全的刪除，`branch -D` 才是強制刪除。
+    Every git in a command position must be checked: in `git add . && git commit` the second one is the commit.
+    Look only at that segment (up to && || ; | newline or a closing parenthesis) and skip global options
+    (-C <dir>, -c k=v, --no-pager).
+    Case-sensitive: `branch -d` is a safe delete, `branch -D` is a forced one.
     """
     text = strip_heredocs(command_text)
     for match in re.finditer(r"\bgit\b", text):
@@ -104,7 +105,7 @@ def changed_paths(project: Path) -> list[str] | None:
         return None
     result = git(project, "status", "--porcelain", "--untracked-files=all")
     if result.returncode:
-        raise HookFailure("無法讀取 git status")
+        raise HookFailure("cannot read git status")
     paths = []
     for line in result.stdout.splitlines():
         p = line[3:].strip('"')
@@ -117,7 +118,7 @@ def break_glass(project: Path) -> bool:
     if not marker.is_file():
         return False
     marker.unlink()
-    print("[SE-HOOK-BREAK-GLASS] 已使用並刪除一次性 BREAK_GLASS；本次放行。", file=sys.stderr)
+    print("[SE-HOOK-BREAK-GLASS] The one-time BREAK_GLASS file was used and deleted. This operation is allowed.", file=sys.stderr)
     return True
 
 
@@ -144,17 +145,17 @@ def run_gate(name: str, callback: Callable[[dict[str, Any], Path], int]) -> int:
             return 0
         payload = json.loads(raw)
         if not isinstance(payload, dict) or not isinstance(payload.get("tool_name"), str):
-            raise HookFailure("payload 格式不正確")
+            raise HookFailure("invalid payload format")
         if os.environ.get("SE_HOOK_FORCE_ERROR") == "1":
-            raise RuntimeError("測試用內部例外")
+            raise RuntimeError("internal exception for testing")
         return callback(payload, project)
     except Exception as error:
         if high_risk(raw, project):
-            print(f"[{name}-INTERNAL] hook 內部錯誤且操作屬高風險，先擋下：{error}", file=sys.stderr)
-            print("修復：python -m unittest discover -s tests", file=sys.stderr)
+            print(f"[{name}-INTERNAL] internal hook error on a high-risk operation. Blocking: {error}", file=sys.stderr)
+            print("To diagnose: python -m unittest discover -s tests", file=sys.stderr)
             return 2
-        print(f"[{name}-INTERNAL] hook 內部錯誤；本次低風險操作放行：{error}", file=sys.stderr)
-        print("修復：python -m unittest discover -s tests", file=sys.stderr)
+        print(f"[{name}-INTERNAL] internal hook error. This low-risk operation is allowed: {error}", file=sys.stderr)
+        print("To diagnose: python -m unittest discover -s tests", file=sys.stderr)
         return 0
 
 
@@ -166,7 +167,7 @@ def load_sync(project: Path):
     path = project / "scripts/sync_skills.py"
     spec = importlib.util.spec_from_file_location("se_sync_skills", path)
     if not spec or not spec.loader:
-        raise HookFailure("無法載入 scripts/sync_skills.py")
+        raise HookFailure("cannot load scripts/sync_skills.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module

@@ -10,34 +10,34 @@ paths:
   - "AGENTS.md"
 ---
 
-# 配置的元件責任與維護契約
+# Component Responsibilities and Maintenance Rules
 
-> **只在改動這套配置本身時載入**（讀到 `.claude/`、`docs/lessons/`、`docs/eval/` 等底下的檔案）。
-> 平常寫程式時不佔 context——2026-09-24 端到端基準量到，每個導入這套配置的專案每一回合都背著它約 1.4k tokens。
+> **Loads only when you change this setup itself** (when files under `.claude/`, `docs/lessons/`, `docs/eval/` and similar are read).
+> It takes no context during ordinary coding. The end-to-end benchmark of 2026-09-24 found that every project using this setup was carrying it on every turn, at about 1.4k tokens.
 
-## 元件責任
+## Component responsibilities
 
-- 根目錄 `CLAUDE.md`：**常駐**入口。只放「這是什麼、怎麼開始、預設節奏」與路由連結；細節一律連結，不 paraphrase。
-- `rules/`：**常駐**規則。條件性細則一律下放到對應 skill 的 `references/`。消融紀錄見 [ABLATION.md](../ABLATION.md)。
-- `skills/`：**Coroutine 庫**——按需載入的能力資料庫；路由見 [`skills/INDEX.md`](../skills/INDEX.md)。這是同步產物：唯一來源是 repo 根目錄的 `skills/`（核心 9 個＋`extended/`），用 `scripts/sync_skills.py` build 後 `install --layout flat` 安裝；**直接改 `.claude/skills/` 的內容會在下次同步時消失**。
-- `ROLE_MODEL.md`：十個 SDLC 角色、四個抽象層、三道翻譯 Gate。角色管「負責哪一層的正確性」，與執行單位正交。
-- `agents/`：**Thread／Process 模板**——需要獨立 context、權限邊界、平行處理或第二意見時才使用。派發規則見 [EXECUTION_MODEL.md](../EXECUTION_MODEL.md)。
-- `templates/`：文件與交付物模板。**依需要取用，不強制填滿**。
-- `../docs/lessons/`：領悟帳本。這套配置的長期記憶，由 `se-epiphany` 維護。
-- `tools/`：**自我理解與學習的工具**——`capabilities.py`（能力自我模型，從原始碼生成）、`lessons.py`（跨專案帳本）、`promote_skill.py`（候選 skill 升級閘）、`checkpoint.py`（斷點續跑，日誌在 `.git/serendipity/`，不進版控）、`mine.py`（從逐字紀錄挖出重複——學習迴圈的第一步）。
-- `skill-candidates/`：`se-acquire` 習得的候選 skill。**不會自動載入**，過了升級閘才搬進 `skills/`。
-- `hooks/`：**確定性 Gate**——只用 Python 3.11 標準庫；判定條件可程式化的規則放這裡，模型配不配合都會執行。清單見 [ABLATION.md](../ABLATION.md)「機械化優先」。
-- `.out-of-scope/`：已審視並拒絕的機制與理由；重新提案前先讀對應檔。
-- `../.claude-plugin/plugin.json`：**發佈面**。`claude --plugin-dir <repo>` 裝得起來，帶 skills／agents／hooks；**帶不了 `rules/`**（常駐面是專案層的東西）。
-- `../AGENTS.md`：非 Claude Code agent 的入口指標。只放指標與三條跨工具仍成立的約束，不重複內容。
+- Root `CLAUDE.md`: the **always-on** entry point. Only what this is, how to start, the default rhythm and routing links. Link to details; do not paraphrase them.
+- `rules/`: **always-on** rules. Conditional details move to `references/` in the matching skill. For the ablation record see [ABLATION.md](../ABLATION.md).
+- `skills/`: a **library of Coroutines** loaded on demand; routing in [`skills/INDEX.md`](../skills/INDEX.md). This is a synced copy. The only source is `skills/` in the repo root (nine core skills + `extended/`). Build it with `scripts/sync_skills.py`, then run `install --layout flat`. **Anything edited directly in `.claude/skills/` disappears at the next sync.**
+- `ROLE_MODEL.md`: ten SDLC roles, four levels of abstraction and three translation gates. Roles decide "who owns correctness at which level", independently of execution units.
+- `agents/`: **Thread and Process templates**, used only when you need a separate context, a permission boundary, parallelism or a second opinion. For dispatch rules see [EXECUTION_MODEL.md](../EXECUTION_MODEL.md).
+- `templates/`: templates for documents and deliverables. **Take what you need; you are not forced to fill them in.**
+- `../docs/lessons/`: the lesson ledger, the setup's long-term memory, maintained by `se-epiphany`.
+- `tools/`: **tools for self-understanding and learning:** `capabilities.py` (a self-model of capabilities, generated from source), `lessons.py` (the cross-project ledger), `promote_skill.py` (the promotion gate for candidate skills), `checkpoint.py` (resuming from checkpoints; the journal is in `.git/serendipity/` and not version-controlled) and `mine.py` (finds repetition in transcripts, the first step of the learning loop).
+- `skill-candidates/`: candidate skills acquired through `se-acquire`. They **do not load automatically**, and move into `skills/` only after passing the promotion gate.
+- `hooks/`: **deterministic gates** using only the Python 3.11 standard library. Rules whose condition can be programmed go here, and they run whether or not the model cooperates. See "Mechanize first" in [ABLATION.md](../ABLATION.md) for the list.
+- `.out-of-scope/`: mechanisms that were considered and rejected, with reasons. Read the matching file before proposing one again.
+- `../.claude-plugin/plugin.json`: the **distribution surface**. `claude --plugin-dir <repo>` installs it with skills, agents and hooks. **It cannot carry `rules/`,** because the always-on part belongs to the project.
+- `../AGENTS.md`: a pointer for agents other than Claude Code. It holds only pointers and three constraints that hold across tools, with no repeated content.
 
-## 維護契約（改動本配置時必須重新滿足的不變量）
+## Maintenance rules (invariants to re-establish whenever this setup changes)
 
-1. **Router 不說謊**：新增、改名、刪除 skill 或改變其定位時，必須同步更新 `skills/INDEX.md`。索引漏列新 skill、或仍導向已刪 skill，視為缺陷而非疏漏。**由 `hooks/check_router.py` 在 `git commit` 前強制**（三向：目錄未列入索引／索引指向已刪 skill／常駐檔指向不存在的 skill）。
-2. **Frontmatter 與現實一致**：Skill 的 `description` 不得引用已退役的模板或檔名。
-3. **大型 skill 分層**：SKILL.md 超過約 200 行時拆 `references/`（漸進揭露），不整檔常駐。
-4. **來源可追**：新增第三方或社群 skill 必須在 `skills/INDEX.md` 記來源、授權與更新方式。
-5. **拒絕有紀錄**：退役或否決一個機制時，在 `.out-of-scope/` 留一檔（概念、理由、先例）；重新提案前先讀它。
-6. **常駐面要有證據**：新增任何常駐內容（根目錄 `CLAUDE.md`、`.claude/CLAUDE.md`、沒有 `paths:` 的 `rules/*.md`）時，必須在 [ABLATION.md](../ABLATION.md) 的分類表新增一列並填「失敗證據」。填不出證據的不該常駐，改寫成 skill 按需載入。
-7. **調用軸不得混淆**：每個 skill 只能是「使用者調用」（`disable-model-invocation: true`，description 寫給人看）或「模型可調用」（description 保留觸發語，寫給模型看）之一。使用者調用的 skill 可以呼叫模型可調用的 skill，**不得呼叫另一個使用者調用的 skill**。
-8. **改 skill 要跑觸發測試**：改動 description 後，跑 [`../docs/eval/trigger-cases.md`](../../docs/eval/trigger-cases.md) 的案例集，確認該載入時載入、不該載入時不載入，並把命中率寫進該檔的執行紀錄。判準與寫法見 `skills/se-skill-authoring/references/eval-bar.md`。
+1. **The router does not lie.** When you add, rename or delete a skill, or change its purpose, update `skills/INDEX.md` at the same time. An index that omits a new skill or points to a deleted one is a defect, not an oversight. **`hooks/check_router.py` enforces this before `git commit`** in three directions: a directory missing from the index, an index entry for a deleted skill, and an always-on file pointing to a skill that does not exist.
+2. **Frontmatter matches reality.** A skill's `description` may not cite a retired template or file name.
+3. **Large skills are layered.** When SKILL.md passes about 200 lines, split it into `references/` (progressive disclosure) instead of loading it whole.
+4. **Sources are traceable.** When adding a third-party or community skill, record its source, licence and update method in `skills/INDEX.md`.
+5. **Rejections are recorded.** When retiring or rejecting a mechanism, leave a file in `.out-of-scope/` (concept, reason, precedent). Read it before proposing it again.
+6. **The always-on part needs evidence.** Adding any always-on content (root `CLAUDE.md`, `.claude/CLAUDE.md`, or a `rules/*.md` without `paths:`) requires a new row in the table of [ABLATION.md](../ABLATION.md) with its failure evidence. Without evidence it should not be always-on; write it as a skill that loads on demand.
+7. **Do not mix up invocation.** Every skill is either user-invoked (`disable-model-invocation: true`, with a description written for people) or model-invocable (its description keeps trigger wording for the model). A user-invoked skill may call model-invocable ones but **not another user-invoked skill**.
+8. **Changing a skill means running trigger tests.** After changing a description, run the cases in [`../docs/eval/trigger-cases.md`](../../docs/eval/trigger-cases.md). Confirm that it loads when it should and not when it should not, and record the hit rate in that file's run log. For the criteria and how to write cases, see sections 8 and 9 of `skills/se-skill-authoring/SKILL.md`.

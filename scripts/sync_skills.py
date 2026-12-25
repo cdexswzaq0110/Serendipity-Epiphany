@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""建立、安裝並驗證 Serendipity Agent Skills bundle。"""
+"""Build, install and verify the Serendipity Agent Skills bundle."""
 
 from __future__ import annotations
 
@@ -55,7 +55,7 @@ def run_git(root: Path, *args: str) -> str:
     command = ["git", "-c", f"safe.directory={root.as_posix()}", *args]
     result = subprocess.run(command, cwd=root, capture_output=True, text=True, encoding="utf-8")
     if result.returncode:
-        raise BundleError(f"git {' '.join(args)} 失敗：{result.stderr.strip()}")
+        raise BundleError(f"git {' '.join(args)} failed: {result.stderr.strip()}")
     return result.stdout.strip()
 
 
@@ -84,7 +84,7 @@ def write_json(path: Path, value: dict[str, Any]) -> None:
 
 def build(source: Path, out: Path, repo_root: Path) -> None:
     if out.exists():
-        raise BundleError(f"輸出目錄已存在：{out}")
+        raise BundleError(f"the output directory already exists: {out}")
     out.mkdir(parents=True)
     for path in source.rglob("*"):
         relative = path.relative_to(source)
@@ -97,28 +97,28 @@ def build(source: Path, out: Path, repo_root: Path) -> None:
     write_json(out / MANIFEST_NAME, source_manifest(source, repo_root))
     problems = validate(out)
     if problems:
-        raise BundleError("建置後驗證失敗：\n" + "\n".join(problems))
+        raise BundleError("verification after the build failed:\n" + "\n".join(problems))
 
 
 def load_manifest(root: Path) -> tuple[dict[str, Any] | None, list[str]]:
     path = root / MANIFEST_NAME
     if not path.is_file():
-        return None, [f"缺少 {MANIFEST_NAME}"]
+        return None, [f"{MANIFEST_NAME} is missing"]
     try:
         with path.open("r", encoding="utf-8", newline="") as stream:
             value = json.load(stream)
     except (OSError, UnicodeError, json.JSONDecodeError) as error:
-        return None, [f"manifest 格式錯誤：{error}"]
+        return None, [f"invalid manifest format: {error}"]
     problems = []
     if not isinstance(value, dict):
-        return None, ["manifest 必須是 JSON object"]
+        return None, ["the manifest must be a JSON object"]
     required = {"schema_version", "bundle_version", "source_repo", "source_commit", "files"}
     for key in sorted(required - value.keys()):
-        problems.append(f"manifest 缺少欄位：{key}")
+        problems.append(f"manifest field is missing: {key}")
     if value.get("schema_version") != SCHEMA_VERSION:
-        problems.append(f"不支援的 schema_version：{value.get('schema_version')!r}")
+        problems.append(f"unsupported schema_version: {value.get('schema_version')!r}")
     if not isinstance(value.get("files"), list):
-        problems.append("manifest files 必須是 array")
+        problems.append("manifest files must be an array")
     return value, problems
 
 
@@ -129,20 +129,20 @@ def validate(root: Path) -> list[str]:
     expected: dict[str, str] = {}
     for index, item in enumerate(manifest["files"]):
         if not isinstance(item, dict) or set(item) != {"path", "sha256"}:
-            problems.append(f"files[{index}] 格式錯誤")
+            problems.append(f"files[{index}] has an invalid format")
             continue
         relative, digest = item.get("path"), item.get("sha256")
         if not isinstance(relative, str) or not relative or "\\" in relative:
-            problems.append(f"files[{index}] 路徑錯誤：{relative!r}")
+            problems.append(f"files[{index}] has an invalid path: {relative!r}")
             continue
         candidate = Path(relative)
         if candidate.is_absolute() or ".." in candidate.parts:
-            problems.append(f"files[{index}] 路徑逃逸：{relative}")
+            problems.append(f"files[{index}] escapes the bundle: {relative}")
             continue
         if relative in expected:
-            problems.append(f"manifest 重複路徑：{relative}")
+            problems.append(f"duplicate path in the manifest: {relative}")
         elif not isinstance(digest, str) or len(digest) != 64:
-            problems.append(f"files[{index}] sha256 格式錯誤：{relative}")
+            problems.append(f"files[{index}] has an invalid sha256: {relative}")
         else:
             expected[relative] = digest
     actual = {
@@ -151,31 +151,31 @@ def validate(root: Path) -> list[str]:
         if p.is_file() and p.name != MANIFEST_NAME
     }
     for relative in sorted(expected.keys() - actual):
-        problems.append(f"缺檔：{relative}")
+        problems.append(f"missing file: {relative}")
     for relative in sorted(actual - expected.keys()):
-        problems.append(f"多檔：{relative}")
+        problems.append(f"extra file: {relative}")
     for relative in sorted(actual & expected.keys()):
         actual_hash = file_hash(root / relative)
         if actual_hash != expected[relative]:
-            problems.append(f"hash 不符：{relative}（預期 {expected[relative]}，實際 {actual_hash}）")
+            problems.append(f"hash mismatch: {relative} (expected {expected[relative]}, actual {actual_hash})")
     return problems
 
 
 def compare_manifests(bundle: Path, dest: Path) -> list[str]:
     bundle_manifest, bundle_errors = load_manifest(bundle)
     dest_manifest, dest_errors = load_manifest(dest)
-    problems = [*(f"bundle：{p}" for p in bundle_errors), *(f"dest：{p}" for p in dest_errors)]
+    problems = [*(f"bundle: {p}" for p in bundle_errors), *(f"dest: {p}" for p in dest_errors)]
     if problems or dest_manifest is None:
         return problems
     layout = dest_manifest.get("layout", "bundle")
     if layout not in LAYOUTS:
-        return [f"dest：不支援的 layout：{layout!r}"]
+        return [f"dest: unsupported layout: {layout!r}"]
     try:
         expected = expected_manifest(bundle, layout)
     except BundleError as error:
-        return [f"bundle：{error}"]
+        return [f"bundle: {error}"]
     if expected != dest_manifest:
-        problems.append(f"bundle 與 dest 的 manifest 不一致（layout={layout}）")
+        problems.append(f"the manifests of bundle and dest differ (layout={layout})")
     return problems
 
 
@@ -186,11 +186,11 @@ def superseded(bundle: Path) -> dict[str, list[str]]:
     try:
         value = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeError, json.JSONDecodeError) as error:
-        raise BundleError(f"{SUPERSEDED_NAME} 格式錯誤：{error}") from error
+        raise BundleError(f"{SUPERSEDED_NAME} has an invalid format: {error}") from error
     if not isinstance(value, dict) or not all(
         isinstance(k, str) and isinstance(v, list) and all(isinstance(x, str) for x in v) for k, v in value.items()
     ):
-        raise BundleError(f"{SUPERSEDED_NAME} 必須是 {{\"舊名稱\": [\"取代它的核心 skill\", ...]}}")
+        raise BundleError(f"{SUPERSEDED_NAME} must be {{\"old name\": [\"core skill that replaces it\", ...]}}")
     return value
 
 
@@ -219,14 +219,14 @@ def flat_plan(bundle: Path) -> tuple[list[tuple[str, str]], list[str]]:
     for name in retired:
         for replacement in retired[name]:
             if replacement not in core:
-                raise BundleError(f"{SUPERSEDED_NAME}：{name} 的取代者 {replacement} 不是核心 skill")
+                raise BundleError(f"{SUPERSEDED_NAME}: {replacement}, which replaces {name}, is not a core skill")
     return pairs, skipped
 
 
 def flat_manifest(bundle: Path) -> dict[str, Any]:
     manifest, problems = load_manifest(bundle)
     if manifest is None or problems:
-        raise BundleError("來源 manifest 無效：\n" + "\n".join(problems))
+        raise BundleError("the source manifest is invalid:\n" + "\n".join(problems))
     hashes = {item["path"]: item["sha256"] for item in manifest["files"]}
     pairs, skipped = flat_plan(bundle)
     result = {key: value for key, value in manifest.items() if key != "files"}
@@ -241,7 +241,7 @@ def expected_manifest(bundle: Path, layout: str) -> dict[str, Any]:
         return flat_manifest(bundle)
     manifest, problems = load_manifest(bundle)
     if manifest is None or problems:
-        raise BundleError("來源 manifest 無效：\n" + "\n".join(problems))
+        raise BundleError("the source manifest is invalid:\n" + "\n".join(problems))
     return manifest
 
 
@@ -261,7 +261,7 @@ def stage_copy(bundle: Path, stage: Path, layout: str) -> None:
 def install(bundle: Path, dest: Path, layout: str = "bundle") -> None:
     problems = validate(bundle)
     if problems:
-        raise BundleError("來源 bundle 無效：\n" + "\n".join(problems))
+        raise BundleError("the source bundle is invalid:\n" + "\n".join(problems))
     dest_parent = dest.parent.resolve()
     dest_parent.mkdir(parents=True, exist_ok=True)
     stage = Path(tempfile.mkdtemp(prefix=f".{dest.name}.stage-", dir=dest_parent))
@@ -271,7 +271,7 @@ def install(bundle: Path, dest: Path, layout: str = "bundle") -> None:
         stage_copy(bundle, stage, layout)
         stage_problems = validate(stage)
         if stage_problems:
-            raise BundleError("暫存副本驗證失敗：\n" + "\n".join(stage_problems))
+            raise BundleError("the temporary copy failed verification:\n" + "\n".join(stage_problems))
         if backup.exists():
             shutil.rmtree(backup)
         if dest.exists():
@@ -282,7 +282,7 @@ def install(bundle: Path, dest: Path, layout: str = "bundle") -> None:
             if backup.exists() and not dest.exists():
                 os.replace(backup, dest)
             raise BundleError(
-                f"無法替換 {dest}，可能有檔案被占用：{error}。關閉占用程式後重試。"
+                f"cannot replace {dest}; a file may be in use: {error}. Close the program that uses it and try again."
             ) from error
         if backup.exists():
             shutil.rmtree(backup)
@@ -296,10 +296,10 @@ def install(bundle: Path, dest: Path, layout: str = "bundle") -> None:
 def command_check(bundle: Path | None, dest: Path) -> None:
     problems = validate(dest)
     if bundle is not None:
-        problems = [*(f"dest：{p}" for p in problems), *(f"bundle：{p}" for p in validate(bundle))]
+        problems = [*(f"dest: {p}" for p in problems), *(f"bundle: {p}" for p in validate(bundle))]
         problems.extend(compare_manifests(bundle, dest))
     if problems:
-        raise BundleError("驗證失敗：\n" + "\n".join(dict.fromkeys(problems)))
+        raise BundleError("verification failed:\n" + "\n".join(dict.fromkeys(problems)))
 
 
 def parser() -> argparse.ArgumentParser:
@@ -312,7 +312,7 @@ def parser() -> argparse.ArgumentParser:
     install_parser.add_argument("--dest", type=Path, required=True)
     install_parser.add_argument(
         "--layout", choices=LAYOUTS, default="bundle",
-        help="bundle：照 bundle 原樣（Agora 的 harness/se）；flat：每個 skill 一層（Claude Code 的 .claude/skills）",
+        help="bundle: exactly as in the bundle (harness/se in Agora); flat: one level per skill (.claude/skills in Claude Code)",
     )
     check_parser = sub.add_parser("check")
     check_parser.add_argument("--bundle", type=Path)
@@ -331,9 +331,9 @@ def main(argv: list[str] | None = None) -> int:
         else:
             command_check(args.bundle.resolve() if args.bundle else None, args.dest.resolve())
     except BundleError as error:
-        print(f"錯誤：{error}", file=sys.stderr)
+        print(f"Error: {error}", file=sys.stderr)
         return 1
-    print("通過")
+    print("Passed")
     return 0
 
 

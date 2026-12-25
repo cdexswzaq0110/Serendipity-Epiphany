@@ -1,99 +1,104 @@
-# 派發契約
+# Dispatch Contracts
 
-實際要把工作交出去時才讀這一份。切片與 Ready Queue 的規則在 `SKILL.md`。
+Read this only when you are about to hand work out. The rules for slicing and the ready queue are in `SKILL.md`.
 
-## 派發資料（每次都附完整，不留佔位符）
+## What to send (complete every time, no placeholders)
 
-- 實際專案位置、專案指令、與這個 Process 直接相關的程式碼
-- 核准的規格、這個 Process、`CONTEXT.md`、相關 ADR
-- 實際 branch、SHA
-- 交付成果、驗收條件、測試接縫、必跑指令
-- **這個 Process 持有的寫入鎖**與已知並行衝突
+- The actual project location, project instructions and the code directly related to this Process
+- The approved spec, this Process, `CONTEXT.md` and related ADRs
+- The actual branch and SHA
+- Deliverable, acceptance criteria, test seams and commands that must be run
+- **The write locks this Process holds** and any known parallel conflicts
 
-寫入鎖**不是檔案白名單**，是邊界宣告：它告訴 Worker「這些位置歸你，超出這個範圍要先回報」，不是「你只能碰這幾個檔案」。
+A write lock is **not a file allowlist**. It declares a boundary. It tells the Worker "these places are yours; report before going beyond them", not "you may only touch these files".
 
-## Worker 契約
+## Worker contract
 
-派 Process 或 Thread 執行實作時，逐字附上：
+When sending a Process or Thread to implement something, include this verbatim:
 
 ```text
-你是本 Process 的臨時 Worker，只負責完成這一個。
+You are the temporary Worker for this Process, and responsible only for finishing this one.
 
-使用 Scheduler 選定的執行配置，不自行切換。開始前爬最小實作階梯
-（se-minimal-implementation）。適用時走 TDD；遇到非預期錯誤才載入 se-debug。
+Use the execution configuration the Scheduler chose; do not switch it yourself. Before
+starting, climb the minimal implementation ladder (se-minimal-implementation). Use TDD
+where it applies. Load se-debug only when you hit an unexpected error.
 
-在核准範圍內自行完成必要技術判斷。公開介面、資料模型、架構可以依核准
-內容修改，但不得超出核准結果。需要碰觸其他 Process 的鎖、改變需求或處理
-不可逆風險時，停止並回報 Scheduler。
+Within the approved scope, make the technical decisions you need. Public interfaces, data
+models and architecture may change as the approved content allows, but may not go beyond the
+approved result. If you need to touch another Process's lock, change the requirement or
+handle an irreversible risk, stop and report to the Scheduler.
 
-完成最小且完整的實作，以及與風險相稱的驗證。非平凡的邏輯留下一個可跑的
-檢查。刻意切角的地方留 `DEBT: <天花板>，升級：<觸發>` 標記。
+Deliver the smallest complete implementation, with verification in proportion to the risk.
+Leave one runnable check for non-trivial logic. Where you deliberately cut a corner, leave a
+`DEBT: <ceiling>. Upgrade: <trigger>` marker.
 
-不得派 Reviewer、自我核准、接下一個 Process，或在沒有明確授權時
-Commit／Push／Merge／Rebase。保留工作樹中既有的使用者變更。
+Do not dispatch reviewers, approve your own work, pick up the next Process, or
+commit, push, merge or rebase without explicit permission. Keep any user changes already in
+the working tree.
 
-完成後回報：基準、Review revision、Diff、檔案列表、變更摘要、
-驗收指令、退出碼、關鍵輸出、已知風險。然後凍結 Snapshot。
+When finished, report: baseline, review revision, diff, file list, summary of changes,
+acceptance commands, exit codes, key output and known risks. Then freeze the snapshot.
 
-收到 Finding 後逐項重現。Finding 是需要驗證的主張，不是必須照做的命令。
-成立就修正；不成立就提出可重現反證或能辨別爭議的最小測試，交回原 Reviewer。
-不得為了結案盲目接受，也不得在沒有新證據時反覆爭辯。
+When you receive findings, reproduce each one. A finding is a claim to be verified, not an
+order to follow. If it holds, fix it. If not, provide a reproducible counter-example or the
+smallest test that would settle it, and return it to the original reviewer. Do not accept
+blindly to close the matter, and do not keep arguing without new evidence.
 ```
 
-平台支援時，沿用同一個 Agent 完成修正與複驗；無法沿用時，用新的隔離 Agent 並交付**完整 Snapshot 與既有證據**——不要讓接手的人從殘缺的上下文重新推導。
+If the platform supports it, let the same agent do the fix and the recheck. If not, use a new isolated agent and give it the **complete snapshot and existing evidence**, so it does not have to reconstruct everything from fragments.
 
-## Reviewer 契約
+## Reviewer contract
 
-見 `se-spec-review` 完整做法（雙軸審查）的 Phase 3。Scheduler 只負責：**把同一個固定 Snapshot 分別交給 Reviewer A 與 Reviewer B，並確保首輪互不參照。**
+See Phase 3 of the two-axis review in `se-spec-review`. The Scheduler is responsible for only one thing: **give the same frozen snapshot to Reviewer A and Reviewer B, and make sure they do not consult each other in the first round.**
 
-## 記錄派發（`core-rules` 第 4 條）
+## Recording a dispatch (core rule 4)
 
-每次派發**前**記錄：
+Record **before** each dispatch:
 
-| 欄位 | 說明 |
+| Field | Notes |
 |---|---|
-| 派發單位 | Coroutine／Thread／Process |
-| 設定來源 | 預設路由，或設定檔的實際路徑 |
-| 角色 | Worker／Reviewer A／Reviewer B／Supervisor |
-| 實際 Agent／CLI | 真的用到哪一個 |
-| 實際模型 | |
-| 實際推理強度 | |
-| 持有的鎖 | |
-| 難度判定與理由 | Worker 才需要；Reviewer 記「不適用難度路由」 |
+| Unit | Coroutine, Thread or Process |
+| Source of settings | Default routing, or the actual path of the config file |
+| Role | Worker, Reviewer A, Reviewer B or Supervisor |
+| Actual agent or CLI | Which one was really used |
+| Actual model | |
+| Actual reasoning effort | |
+| Locks held | |
+| Difficulty and reason | Workers only. For reviewers write "difficulty routing does not apply" |
 
-取不到實際模型或推理強度就如實記 `unknown`。**不得把預期值當成執行證據。**
+If you cannot get the actual model or effort, write `unknown`. **Do not use an expected value as evidence of execution.**
 
-## 難度選模
+## Choosing a model by difficulty
 
-| 條件 | 配置 |
+| Condition | Configuration |
 |---|---|
-| 明確、局部、低風險，有相鄰實作可沿用、可快速驗證，且**不涉及**跨模組設計／Schema／Migration／權限／安全／資料風險／公開介面 | 較快的可用模型 |
-| 其他，或難度無法確定 | 能力最強的可用模型 |
+| Clear, local and low-risk, with a neighbouring implementation to follow and quick verification, and **no** cross-module design, schema, migration, permission, security, data risk or public interface | A faster available model |
+| Anything else, or the difficulty is uncertain | The most capable available model |
 
-Reviewer **不依難度換模型**——用實際 Reviewer 後端的預設值。理由：難度路由是為了省成本，而審查的成本省錯地方會讓整條流程的保證失效。
+Reviewers **do not switch models by difficulty**. They use the default of the actual reviewer backend. Routing by difficulty saves money, and saving it on review invalidates the guarantee of the whole workflow.
 
-使用者明確指定模型時**不套用**難度選模。首次派發前可簡短提醒「移除模型設定可恢復自動難度分派」，但**不等待回覆**，仍依使用者設定繼續。
+If the user has specified a model, **do not apply** difficulty routing. You may mention once before the first dispatch that removing the model setting restores automatic routing, but **do not wait for a reply**; continue with the user's setting.
 
-只固定 CLI 不會關閉難度選模——CLI 與模型是兩條獨立的路由。
+Fixing only the CLI does not turn off difficulty routing. The CLI and the model are routed separately.
 
-## 升級階梯
+## Escalation ladder
 
-| 情況 | 動作 |
+| Situation | Action |
 |---|---|
-| Worker 提出**可重現的**能力不足證據 | 換更強配置的新 Worker，交付同一個 Process 與既有證據 |
-| 核心實作方法被有效 Finding 證明不可行 | 同上 |
-| 同一個有效 Finding 修正後仍無法解決 | 同上 |
-| 已是最強配置仍受阻 | 依實際阻擋繼續查證，或交給 GIL（問人） |
-| 外部 Skill 或 CLI 不可用 | 簡短標示實際狀態，用目前可用能力完成相同責任。無法由兩個隔離 Reviewer 完成審查時，**回報實際阻擋**，不假裝做到了 |
+| The Worker gives **reproducible** evidence that its capability is not enough | A new Worker with a stronger configuration, given the same Process and existing evidence |
+| A valid finding proves the core approach cannot work | Same |
+| The same valid finding remains after a fix | Same |
+| Already on the strongest configuration and still blocked | Keep investigating the actual blocker, or ask a person |
+| An external skill or CLI is unavailable | State the actual status briefly and meet the same responsibility with what is available. If two isolated reviewers are not possible, **report the actual blocker**; do not pretend it was done |
 
-## 降級模式
+## Degraded mode
 
-某個角色完全沒有可用路徑時：
+When a role has no available path at all:
 
-1. 說清楚怎麼設定它。
-2. 提供降級：由 Scheduler 暫代該角色，**同樣預算**。
-3. 受影響的段落與最終結果標記 `[降級: <角色>]`，並註明 **context 隔離已失效**。
+1. Explain how to set it up.
+2. Offer a fallback: the Scheduler stands in for that role, **with the same budget**.
+3. Mark affected sections and the final result `[degraded: <role>]`, and state that **context isolation no longer holds**.
 
-降級**最多涵蓋一個角色**。兩個以上不可用時就沒有團隊了——直說，然後當普通單模型工作繼續。
+A fallback covers **at most one role**. With two or more unavailable there is no team any more. Say so, and continue as ordinary single-model work.
 
-降級是「不做 Worker 級工作」這條規則的**唯一例外**。
+This is the **only exception** to "do not do Worker-level work".

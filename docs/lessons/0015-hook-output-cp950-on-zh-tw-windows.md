@@ -2,7 +2,7 @@
 id: L0015
 date: 2026-11-17
 outcome: useful
-tags: [hooks, windows, 編碼]
+tags: [hooks, windows, encoding]
 anchors:
   - .claude/hooks/hooklib.py
   - scripts/sync_skills.py
@@ -11,22 +11,22 @@ source: self-observed
 hits: 0
 ---
 
-# 繁中 Windows 上，Python hook 的輸出預設是 cp950
+# On Traditional Chinese Windows, output from a Python hook defaults to cp950
 
-## 發生了什麼
+## What happened
 
-v2.0.0 把 hooks 從 Bash 改成 Python。GPT 在自己的環境跑 `python -m unittest discover -s tests`：13/13 通過。Claude 在使用者的繁中 Windows（主控台 cp950）重跑：**2 個錯誤**，`UnicodeDecodeError: 'utf-8' codec can't decode byte 0xa4`。
+v2.0.0 changed the hooks from Bash to Python. GPT ran `python -m unittest discover -s tests` in its own environment: 13/13 passed. Claude ran it again on the user's Traditional Chinese Windows (console cp950): **2 errors**, `UnicodeDecodeError: 'utf-8' codec can't decode byte 0xa4`.
 
-原因：hook 是子程序，Python 寫 stdout 時用的是主控台編碼 cp950；呼叫端（測試，以及 Claude Code 本身）用 UTF-8 解讀 hook 的 JSON 輸出。訊息裡只要有中文，就變成亂碼或解碼失敗。設了 `PYTHONIOENCODING=utf-8` 時 13/13 通過——錯誤只在預設環境出現。
+The cause: a hook is a child process, and Python writes stdout in the console encoding, cp950. The caller (the tests, and Claude Code itself) reads the hook's JSON output as UTF-8. Any Chinese in the message becomes garbage or a decoding error. With `PYTHONIOENCODING=utf-8`, 13/13 passed. The error appears only in the default environment.
 
-## 證據
+## Evidence
 
-- 修正前：預設環境 `FAILED (errors=2)`；`PYTHONIOENCODING=utf-8` 時 `OK`。
-- 修正後（`hooklib.py` 與 `sync_skills.py` 啟動時把 stdout／stderr 重設為 UTF-8）：預設環境 `Ran 13 tests … OK`。
+- Before the fix: `FAILED (errors=2)` in the default environment, `OK` with `PYTHONIOENCODING=utf-8`.
+- After the fix (`hooklib.py` and `sync_skills.py` switch stdout and stderr to UTF-8 at start-up): `Ran 13 tests … OK` in the default environment.
 
-## 規則
+## Rule
 
-- 會被其他程式讀取輸出的 Python 腳本（hooks、同步工具），啟動時一律 `sys.stdout.reconfigure(encoding="utf-8")`（stderr 也是）。
-- 跨平台的驗收要在**使用者的預設主控台編碼**下跑一次，不能只在設了 UTF-8 環境變數的機器上跑——和 L0002「先證明它會擋」同一個道理：先證明它在真實環境會動。
+- A Python script whose output other programs read (hooks, the sync tool) always calls `sys.stdout.reconfigure(encoding="utf-8")` at start-up, and the same for stderr.
+- Cross-platform acceptance must run once in **the user's default console encoding**, not only on a machine with a UTF-8 environment variable. This is the same idea as "prove that it blocks first" in L0002: first prove that it works in the real environment.
 
-**失效條件**：Python 預設改為 UTF-8 模式（PEP 686）且使用者的 Python 版本都已支援時，可以刪除這則。
+**Invalid when:** Python defaults to UTF-8 mode (PEP 686) and all Python versions the users have support it. Then this can be deleted.

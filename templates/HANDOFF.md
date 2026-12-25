@@ -1,57 +1,56 @@
-# Process 交接（IPC 訊息）
+# Process Handover (IPC Message)
 
-> Process 之間**不共享記憶體**。這份文字是唯一合法的傳值方式，所以它必須是**可序列化且自足**的——收到的人從零 context 開始，只讀這一份加上它指到的檔案，就能繼續。
+> Processes **do not share memory**. This text is the only legitimate way to pass values, so it must be **serializable and self-contained**. The receiver starts from zero context and must be able to continue by reading only this and the files it points to.
 >
-> 貼到新的 Task 之後，舊 Process 就結束。**不要兩個 Process 同時活著做同一件事。**
+> Once it is pasted into the new task, the old Process ends. **Never keep two Processes alive doing the same work.**
 >
-> 這份是**計畫中**的交接——舊 Process 還活著、寫得出來。沒有預期的中斷（用量上限、斷線、當機）時
-> 沒人來得及寫它，改看 hook 自動留下的斷點：`se-resume`。
+> This is a **planned** handover: the old Process is still alive and able to write it. After an unexpected interruption (usage limit, disconnect, crash) nobody had time to write it. Use the checkpoint the hook left automatically instead: `se-resume`.
 
 ---
 
 ```text
-請在新的獨立 Task 繼續以下工作：
+Please continue the following work in a new, independent task:
 
-<要載入的 skill 或指令>
+<skill or command to load>
 
-專案根目錄：<實際絕對路徑>
-分支：<branch>
-目前 SHA：<sha>
+Project root: <actual absolute path>
+Branch: <branch>
+Current SHA: <sha>
 
-規格：<實際路徑>
-Processes（依建議順序）：<全部實際路徑>
-共享語言：<CONTEXT.md 路徑，若有>
+Spec: <actual path>
+Processes (in suggested order): <all actual paths>
+Shared language: <path to CONTEXT.md, if there is one>
 
-已完成：
-- <Process 編號> — <成果一句話> — <主要驗證與退出碼>
+Done:
+- <Process number> - <result in one sentence> - <main verification and exit code>
 
-未完成：
-- <Process 編號> — <Depends on 判定或原因>
+Not done:
+- <Process number> - <Depends on, or the reason>
 
-目前工作樹：
-<實際 git status --short 或 diff --stat 輸出>
+Current working tree:
+<actual output of git status --short or git diff --stat>
 
-持有中的寫入鎖：<沒有就寫「無」>
+Write locks held: <write "None" if there are none>
 
-未解決的 Finding／阻擋：
-- <實際內容，含證據等級。沒有就寫「無」>
+Open findings / blockers:
+- <what they are, with evidence grades. Write "None" if there are none>
 
-已宣告的假設：
-- <這一輪為了往下走而宣告的假設，以及錯了要重做什麼>
+Stated assumptions:
+- <what was assumed this round in order to continue, and what must be redone if it is wrong>
 
-下一步：<下一個可直接執行的行動，具體到能照做>
+Next step: <the next action, specific enough to carry out directly>
 
-先讀取以上檔案與目前工作樹，再依原規格繼續。
-保留既有變更，不重做已完成的工作。
+Read the files above and the current working tree first, then continue from the original spec.
+Keep existing changes and do not redo finished work.
 ```
 
 ---
 
-## 檢查（送出前）
+## Check before sending
 
-- [ ] 所有路徑都是**實際絕對路徑**，沒有佔位符
-- [ ] SHA 是剛剛實際查過的，不是印象中的
-- [ ] 「下一步」具體到收件者不用再問就能開始
-- [ ] 未解決的 Finding 帶著證據等級
-- [ ] 宣告過的假設都列出來了（否則下一個 Process 會把假設當成事實）
-- [ ] 純過渡的筆記寫到 OS 暫存目錄，**沒有進 repo**
+- [ ] Every path is an **actual absolute path**, with no placeholders
+- [ ] The SHA was looked up just now, not remembered
+- [ ] The next step is specific enough to start without asking
+- [ ] Open findings carry evidence grades
+- [ ] Every stated assumption is listed (otherwise the next Process will take it as fact)
+- [ ] Purely temporary notes went to the OS temp directory and **not into the repo**

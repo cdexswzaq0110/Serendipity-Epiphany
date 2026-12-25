@@ -1,49 +1,49 @@
-# ADR-<NNNN>：<決策標題>
+# ADR-<NNNN>: <title of the decision>
 
-> **三條件閘——缺一就不要寫這份 ADR：**
-> 1. 難以逆轉
-> 2. 沒有背景的人會困惑
-> 3. 是真實取捨的結果（不是唯一選項）
+> **Three-condition gate. If any is missing, do not write this ADR:**
+> 1. It is hard to reverse
+> 2. Someone without the background would be confused
+> 3. It is the result of a real trade-off, not the only option
 >
-> **ADR 的價值來自稀有。** 為顯而易見的選擇寫 ADR，會稀釋掉真正重要的那幾份。
+> **An ADR is valuable because it is rare.** Writing one for an obvious choice dilutes the few that matter.
 
-- **狀態**：提議中／已接受／已取代（被 ADR-<NNNN>）／已廢止
-- **日期**：<YYYY-MM-DD>
-- **決策者**：<誰拍板的>
+- **Status**: proposed / accepted / superseded (by ADR-<NNNN>) / deprecated
+- **Date**: <YYYY-MM-DD>
+- **Decided by**: <who made the call>
 
 ## Context
 
-我們面對什麼情況？什麼力量在拉扯？
+What situation are we in? Which forces pull against each other?
 
-用 L2 語域（業務詞與工程詞並列），讓半年後接手的人不必先讀程式碼就懂為什麼會有這個問題。
+Write in the L2 register, with business and engineering terms side by side, so that someone taking over in six months understands why the problem exists without reading the code first.
 
-## 選項
+## Options
 
-| 選項 | 好處 | 代價 | 可逆性 |
+| Option | Benefit | Cost | Reversibility |
 |---|---|---|---|
-| A（採用） | | | |
+| A (chosen) | | | |
 | B | | | |
-| C：什麼都不做 | | | |
+| C: do nothing | | | |
 
-**「什麼都不做」永遠是一個選項**，而且要真的評估它。
+**"Do nothing" is always an option**, and it must really be evaluated.
 
-## 決定
+## Decision
 
-我們選 <A>，因為 <一到三句>。
+We choose <A> because <one to three sentences>.
 
-## 後果
+## Consequences
 
-- **好的**：<會變好的具體事情>
-- **壞的**：<接受的代價，具體>
-- **中性但要知道的**：<改變了什麼假設>
+- **Good**: <what specifically improves>
+- **Bad**: <the cost we accept, specifically>
+- **Neutral but worth knowing**: <which assumption changed>
 
-## 重評觸發
+## When to reconsider
 
-什麼發生了，這個決定就該重新拿出來看？
+What would have to happen for this decision to be opened again?
 
-- <具體、可觀察的條件——不是「等需求變了」，是「當 X 超過 Y」>
+- <A specific, observable condition. Not "when requirements change" but "when X exceeds Y">
 
-## 證據
+## Evidence
 
-| 主張 | 證據等級 | 來源 |
+| Claim | Evidence grade | Source |
 |---|---|---|

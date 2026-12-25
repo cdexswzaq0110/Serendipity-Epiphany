@@ -2,64 +2,64 @@
 id: L0006
 date: 2026-09-05
 outcome: useful
-tags: [外部來源, 覆蓋度, 常駐面, 方法論]
+tags: [external source, coverage, always-on content, method]
 anchors:
   - .claude/skills/se-debug/SKILL.md
-  - .claude/skills/se-minimal-change/SKILL.md
+  - .claude/skills/se-minimal-implementation/SKILL.md
   - .claude/skills/se-scheduling/SKILL.md
   - .claude/ABLATION.md
 supersedes:
 source: self-observed   # self-observed | user-stated | external
 hits: 0
-generalizes_to: 把任何外部最佳實踐清單併進一套已經成形的配置
+generalizes_to: Merging any external list of best practices into a setup that already has its shape
 validated:
 ---
 
-# 外部最佳實踐清單，先做覆蓋度對照再決定加什麼
+# Compare an external best-practice list for coverage before deciding what to add
 
-## 觸發情境
+## When this applies
 
-看到一份寫得很好的外部清單，每一條都對，而且每一條都讓人想「這個應該加進配置裡」。
+You see a well-written external list. Every item is right, and every item makes you think "this belongs in the setup".
 
-**本次來源**：〈2026 年 Coding Agent 實戰技巧：10 個我每天都在用的 Pro Tips〉，garyhsieh.com。以下對照針對那 10 條。
+**The source this time:** an article on garyhsieh.com with 10 practical tips for coding agents in 2026. The comparison below covers those 10.
 
-## 領悟
+## Lesson
 
-**先對照，再決定。實際做完對照，10 條裡有 6 條已經被覆蓋，而且多半比原文更嚴格。**
+**Compare first, then decide. After the comparison, 6 of the 10 were already covered, most of them more strictly than in the original.**
 
-一份好清單讀起來每條都成立，於是「加進去」感覺是零成本的。但這套配置的成本從來不在「有沒有寫下來」，在**常駐面每輪都要花的 token 與注意力**，以及**入口重疊造成的誤觸發**。沒有對照就整份併入，會同時付這兩筆。
+Every item of a good list holds up when you read it, so adding it feels free. But the cost of this setup was never whether something is written down. It is **the tokens and attention that always-on content costs every turn** and **false triggering caused by overlapping entry points**. Merging the whole list without comparing pays both.
 
-### 對照結果
+### Result of the comparison
 
-| 外部條目 | 這裡的狀態 | 落在哪 |
+| External item | State here | Where |
 |---|---|---|
-| 先 Research 再寫 Code | **缺口** → 已補 | `se-debug` 三次規則新增「補訊號」一階 |
-| Model Routing | 已覆蓋 | `se-scheduling` 難度選模 ＋ Supervisor／Worker／Reviewer 三層；且已規定 Reviewer 不依難度換模型 |
-| Handoff 不靠長 Session | 已覆蓋 | `templates/HANDOFF.md`（欄位比原文多：持有中的鎖、已宣告的假設、證據等級） |
-| 平行 Session | 已覆蓋，且**機制層已實測拒絕** | `rules/dispatch.md` 3、`se-scheduling` Phase 2；見 `.out-of-scope/parallel-dispatch-rule.md` |
-| 重複流程就 Skill 化 | 已覆蓋 | `se-skill-authoring` ＋ `se-epiphany` 升級表（`hits` 達 3 才升級，比「重複 2–3 次」多一道門檻） |
-| 能用 Script 就不用 LLM | **缺口** → 已補 | `se-minimal-change` 新增「第 0 階」；同一條原則在常駐面的版本是 `ABLATION.md` 機械化優先 |
-| 驗證對準真實 Surface | 原則已覆蓋、**對照表是缺口** → 已補 | `se-scheduling/references/verification-surfaces.md` |
-| Never Self-Verify | 已覆蓋 | `se-two-axis-review` 兩軸隔離；原文只要求換人審，這裡另外禁止「叫第三個模型投票」 |
-| 用 Agent 寫 Prompt | **部分缺口** → 已補（收窄） | `se-scheduling` Phase 1；只補 codebase 知識，意圖不清仍走 `se-discovery`／`se-clarify` |
-| Cognitive Load 留給判斷 | 已覆蓋 | `se-focus` ＋ `rules/register.md` ＋ `dispatch.md` 4（GIL） |
+| Research before writing code | **Gap**, now filled | `se-debug`: a step "add external signals" in the three-strikes rule |
+| Model routing | Covered | `se-scheduling`: model by difficulty + Supervisor / Worker / Reviewer levels; also fixes that the Reviewer does not change model with difficulty |
+| Hand over instead of long sessions | Covered | `templates/HANDOFF.md` (more fields than the original: locks held, stated assumptions, evidence grades) |
+| Parallel sessions | Covered, and the **mechanism was measured and rejected** | `rules/dispatch.md` 3, `se-scheduling` Phase 2; see `.out-of-scope/parallel-dispatch-rule.md` |
+| Turn repeated workflows into skills | Covered | `se-skill-authoring` + the promotion table in `se-epiphany` (promoted only at 3 `hits`, a stricter bar than "repeated 2 or 3 times") |
+| Use a script when it is enough, not an LLM | **Gap**, now filled | A "step 0" in `se-minimal-change` (now part of `se-minimal-implementation`). The always-on version of the principle is "mechanize first" in `ABLATION.md` |
+| Verify against the real surface | Principle covered, **the table was a gap**, now filled | `se-scheduling/references/verification-surfaces.md` |
+| Never self-verify | Covered | The isolated axes of `se-two-axis-review` (now `se-spec-review` and `se-quality-review`). The original only asks for a different reviewer; this setup also forbids a third model voting |
+| Let an agent write the prompt | **Partial gap**, filled narrowly | `se-scheduling` Phase 1. Only for knowledge of the codebase; unclear intent still goes to `se-discovery` or `se-clarify` |
+| Save cognitive load for judgement | Covered | `se-focus` + `rules/register.md` + `dispatch.md` 4 (GIL) |
 
-**四個缺口全部落在 Skill，沒有一條進常駐面。** 依 `ABLATION.md`：填不出「模型反覆犯什麼錯」就不准常駐——這四條都是可重用做法，不是模型的錯誤行為補丁。
+**All four gaps went into skills, and none became always-on.** By `ABLATION.md`, if you cannot name the mistake the model keeps making, it may not be always-on. These four are reusable methods, not patches for wrong model behaviour.
 
-### 兩個具體收穫
+### Two concrete gains
 
-1. **`.out-of-scope/` 真的省下一輪論證。** 「平行 Session」看起來完全該加，但 `parallel-dispatch-rule.md` 已經記著：那條規則實測過、行為沒變、而且不加也會發生。沒有那份紀錄，這一輪會重新提一次同樣的提案。
-2. **覆蓋不等於一樣好，有時候是這裡更嚴格。** Never Self-Verify、Handoff、Skill 化三條，本地版本都多一道原文沒有的約束。對照時要分辨「已覆蓋」與「原文更完整」——後者才該改。
+1. **`.out-of-scope/` really saved a round of argument.** "Parallel sessions" looked like something we should obviously add, but `parallel-dispatch-rule.md` already recorded that the rule was measured, changed nothing, and that the behaviour happens without it. Without that record the same proposal would have been made again.
+2. **Covered does not mean equally good. Sometimes it is stricter here.** For never self-verify, handover and turning workflows into skills, the local version has a constraint the original lacks. The comparison must separate "covered" from "the original is more complete". Only the second should change anything.
 
-## 下次怎麼做
+## Next time
 
-拿到外部清單時，逐條走 `skills/INDEX.md` 的**責任檢查表**，先問「這裡已經有嗎」，再問「該放哪一層」：
+With an external list, go item by item through the **responsibility checklist** in `skills/INDEX.md`. Ask first "do we already have this?", then "which layer does it belong to?":
 
 ```
-已覆蓋            → 不動，記在對照表裡（就是這則 Lesson）
-原文更完整        → 改既有那一份，不新增
-真缺口 ＋ 可重用做法 → 進**擁有該關注點的既有 Skill**，不開新 skill
-真缺口 ＋ 每輪都成立  → 才考慮常駐，而且要先填得出失敗證據
+Covered                                → change nothing, record it in the table (this lesson)
+The original is more complete          → change the existing one, add nothing new
+A real gap + a reusable method         → put it in the existing skill that owns the concern, not a new skill
+A real gap + holds every single turn   → only then consider always-on, with failure evidence first
 ```
 
-**不要為一份清單開一個新 skill。** 這份清單橫跨 debug、派發、實作、審查四個關注點，包成一個 skill 會同時和四個既有入口搶觸發，違反維護契約第 1 與第 8 條要保護的東西。
+**Do not create a new skill for a list.** This one spans four concerns: debugging, dispatch, implementation and review. Wrapped as one skill it would compete with four existing entry points at once, which breaks what rules 1 and 8 of the maintenance contract protect.

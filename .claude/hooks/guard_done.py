@@ -36,9 +36,9 @@ def main():
     if not problems and not os.environ.get('SE_EVAL') and os.environ.get('SE_LEARN_NUDGE','on')!='off' and (project/'docs/lessons').is_dir():
         r=subprocess.run([sys.executable,str(project/'.claude/tools/checkpoint.py'),'learned'],cwd=project,capture_output=True,text=True,encoding='utf-8')
         if r.returncode==3:
-            print('[guard-done] 這一回合有「撞到才改對」的情形：\n'+r.stdout,file=sys.stderr)
+            print('[guard-done] Something failed this turn and then worked after a change:\n'+r.stdout,file=sys.stderr)
             return mode_result(os.environ.get(MODE_ENV,DEFAULT_MODE))
     if not problems:return 0
-    print('[guard-done] 結束前自檢未通過——配置目前不一致。\n'+'\n'.join(problems),file=sys.stderr)
+    print('[guard-done] The self-check before finishing failed. The setup is currently inconsistent.\n'+'\n'.join(problems),file=sys.stderr)
     return mode_result(os.environ.get(MODE_ENV,DEFAULT_MODE))
 if __name__=='__main__':raise SystemExit(main())

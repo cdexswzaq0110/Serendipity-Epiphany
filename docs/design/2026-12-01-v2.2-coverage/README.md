@@ -1,49 +1,51 @@
-# 2.2.0 覆蓋度對照：外部 harness、課程與 Agora 的實跑
+# Coverage Comparison for 2.2.0: An External Harness, Two Courses and Real Runs of Agora
 
-> 方法照 L0006：先對照，再決定加什麼。常駐面每一條都要有失敗證據（維護契約 #6），所以這次**常駐面零新增**，缺口一律補在按需載入的 skill 或 lesson。
+> The method follows L0006: compare first, then decide what to add. Every always-on item needs failure evidence (maintenance contract #6), so this time **nothing was added to the always-on content**. All gaps were filled in skills that load on demand, or in lessons.
 
-## 來源
+## Sources
 
-| 代號 | 來源 | 性質 |
+| Code | Source | Kind |
 |---|---|---|
-| G | [claude-Godzilla-z](https://github.com/Zenobia000/claude-Godzilla-z)：PLAYBOOK、golden rules、code review、WORKFLOW | 外部 harness |
-| C | AI Agent 20 小時課程（`awesome-ai-agent-tutorials-2026`）：M5 workflow vs agent、AGENTS.md、M8 面試 | 外部課程 |
-| S | Stanford CS329Z Engineering AI Agents（Fall 2026，cs329z.stanford.edu）：L5 harness、L8 多代理、L9 最佳化、L13／L15 評估、L17 安全 | 外部課程 |
-| A | [Agora](https://github.com/cdexswzaq0110/Agora) v0.8.2–v0.9：用這份 bundle 的 coding agent 編排工具，2026-11-30 用真模型實跑 | 自己的失敗證據 |
+| G | [claude-Godzilla-z](https://github.com/Zenobia000/claude-Godzilla-z): PLAYBOOK, golden rules, code review, WORKFLOW | External harness |
+| C | A 20-hour AI agent course (`awesome-ai-agent-tutorials-2026`): M5 workflow vs agent, AGENTS.md, M8 interviews | External course |
+| S | Stanford CS329Z Engineering AI Agents (Fall 2026, cs329z.stanford.edu): L5 harness, L8 multi-agent, L9 optimization, L13 / L15 evaluation, L17 security | External course |
+| A | [Agora](https://github.com/cdexswzaq0110/Agora) v0.8.2–v0.9: a coding agent orchestration tool that uses this bundle, run with real models on 2026-11-30 | Our own failure evidence |
 
-## 對照
+## Comparison
 
-| 來源 | 條目 | 2.1.0 的狀態 | 這次怎麼處理 |
+| Source | Item | State in 2.1.0 | What we did |
 |---|---|---|---|
-| G | 開工前一句話分流（A 直接做／B 規劃／C 撥霧） | 已覆蓋：`RUNBOOK.md` 的 A／B／C／D（多一個 D 先蒐證） | 不動 |
-| G | 垂直切片：完整、可單獨驗證、塞得進一個新 context | 已覆蓋：`se-design` 縱切成片；`se-technical-design` 一行帶過 | **補強** `se-technical-design`（A 的證據） |
-| G | golden rules：以證據宣告完成、最小變更、保護使用者工作 | 已覆蓋：`rules/evidence-grades.md`、`se-minimal-implementation`、丟棄保護 hook | 不動 |
-| G | 穩定 ID 串起需求、驗收、實作、證據 | 已覆蓋：`se-work-order` 穩定 AC 編號 | 不動 |
-| G | Spec 與 Standards 兩軸分開審 | 已覆蓋：`se-spec-review`→`se-quality-review`，品質審查不看規格結論 | 不動 |
-| G | 規則要有失敗證據才留下 | 已覆蓋：`ABLATION.md`（這套配置的原創做法） | 不動 |
-| G | 文件只寫「會替誰省掉一次來回」的 | 已覆蓋：`templates/` 依需要取用、不強制填滿 | 不動 |
-| C | 步驟固定的寫成 workflow，看結果才知道下一步才用 agent | 已覆蓋：`se-minimal-implementation`「先問需不需要模型」、`EXECUTION_MODEL.md` | 不動 |
-| C | 寫入一律 approve → execute → verify；迴圈有上限 | 已覆蓋：hooks 的確定性閘、`se-debug` 三次規則 | 不動 |
-| S | 評估的四元組、隱藏評分器、pass@k／pass^k、LLM 評審 | **缺口**：全庫 0 處提到 | **新增** `se-agent-eval`（S＋A 的證據）、L0019 |
-| S | prompt injection、紅隊、輸出護欄 | **缺口**：全庫 0 處 | **不納入**：這套配置沒有撞過對應的失敗；先留在候選，撞到再補 |
-| S | 最佳化（GEPA、MIPROv2、GRPO） | 缺口 | **不納入**為獨立能力：`se-agent-eval` 步驟 8 只要求「錯誤分析在改 prompt 之前、調參與報告題目分開」；權重最佳化不在 coding harness 的範圍 |
-| S | 多代理：worktree 隔離、任務帳本 | 已覆蓋：`rules/dispatch.md` Process、`se-scheduling` | 不動 |
-| S | context 工程與記憶 | 已覆蓋：context 瘦身（PR #15）、記憶層准入、lessons 帳本 | 不動 |
-| A | 依分層切任務、最後才補測試 → 前幾片無法單獨驗證，34.4 分鐘 | 部分覆蓋（見 G 垂直切片） | **補強** `se-technical-design`：驗證與反模式各一條 |
-| A | 從 agent session 裡啟動的 CLI 繼承宿主環境，認證失敗，整輪白跑 | 部分覆蓋：`se-preflight` 只講 Windows／WSL | **補強** `se-preflight`、L0018 |
-| A | 把測試題寫成使用者的作品；從二手文件搬數字 | 相鄰：L0008／L0010 講自我描述要對照 | **新增** L0017（對外材料的出處） |
-| A | 只有一個成功例子就宣稱可靠 | 缺口（同 S 評估） | 併入 `se-agent-eval`、L0019 |
-| A | 需求分析先查環境、只用已安裝的套件 | 已覆蓋：`se-minimal-implementation` 階梯的「已裝依賴」、`se-work-order` 先唯讀查慣例 | 不動 |
-| A | 最多 3 片、文件「驗證指令」當後備、`docs/agora/` 不是專案內容 | Agora 專屬 | **不納入**：是那個工具的參數，不是通則 |
+| G | One question before work to choose a route (A just do it / B plan / C explore) | Covered: A / B / C / D in `RUNBOOK.md` (with an extra D, gather evidence first) | Nothing |
+| G | Vertical slices: complete, verifiable alone, fit in a new context | Covered: vertical slices in `se-design`; one line in `se-technical-design` | **Strengthened** `se-technical-design` (evidence from A) |
+| G | Golden rules: claim completion with evidence, smallest change, protect the user's work | Covered: `rules/evidence-grades.md`, `se-minimal-implementation`, the discard protection hook | Nothing |
+| G | Stable IDs linking requirement, acceptance, implementation and evidence | Covered: stable AC numbers in `se-work-order` | Nothing |
+| G | Review spec and standards as two separate axes | Covered: `se-spec-review` → `se-quality-review`; the quality review does not see the spec verdict | Nothing |
+| G | A rule stays only with failure evidence | Covered: `ABLATION.md` (an original practice of this setup) | Nothing |
+| G | Write only documents that save somebody a round trip | Covered: `templates/` are used when needed, with no duty to fill them in | Nothing |
+| C | Fixed steps become a workflow; use an agent only when the next step depends on the result | Covered: "first ask whether a model is needed" in `se-minimal-implementation`, `EXECUTION_MODEL.md` | Nothing |
+| C | Every write goes approve → execute → verify; loops have a limit | Covered: deterministic gates in hooks, the three-strikes rule in `se-debug` | Nothing |
+| S | Four-part evaluation cases, hidden graders, pass@k / pass^k, LLM judges | **Gap:** 0 mentions in the repo | **New** `se-agent-eval` (evidence from S + A), L0019 |
+| S | Prompt injection, red teaming, output guardrails | **Gap:** 0 mentions in the repo | **Left out:** this setup has not met a matching failure. It stays a candidate until it does |
+| S | Optimization (GEPA, MIPROv2, GRPO) | Gap | **Left out** as a separate capability. Step 8 of `se-agent-eval` only requires error analysis before changing the prompt, and separate tasks for tuning and reporting. Optimizing weights is outside a coding harness |
+| S | Multi-agent: isolation by worktree, a task ledger | Covered: Process in `rules/dispatch.md`, `se-scheduling` | Nothing |
+| S | Context engineering and memory | Covered: slimmer context (PR #15), memory admission, the lesson ledger | Nothing |
+| A | Tasks cut by layer with tests last → the first slices could not be verified alone, 34.4 minutes | Partly covered (see vertical slices under G) | **Strengthened** `se-technical-design`: one line each in verification and anti-patterns |
+| A | A CLI started from an agent session inherited the host environment, authentication failed, a whole round wasted | Partly covered: `se-preflight` dealt only with Windows / WSL | **Strengthened** `se-preflight`, L0018 |
+| A | A test question written up as the user's project; numbers copied from a second-hand document | Close: L0008 / L0010 say that self-descriptions need cross-checking | **New** L0017 (sources for external material) |
+| A | Claiming reliability from a single working example | Gap (same as evaluation under S) | Merged into `se-agent-eval`, L0019 |
+| A | Look at the environment first when analysing requirements, use only installed packages | Covered: "installed dependency" on the ladder in `se-minimal-implementation`, "look up conventions read-only first" in `se-work-order` | Nothing |
+| A | At most 3 slices, "verification command" in the document as a fallback, `docs/agora/` is not project content | Specific to Agora | **Left out:** parameters of that tool, not general rules |
 
-## 結果
+## Result
 
-- 20 條裡 11 條已覆蓋，不動。
-- 3 條補強既有 skill 的內文（`se-technical-design`、`se-preflight`；不改 description，維護契約 #8 不受影響）。
-- 3 條新增：1 個延伸 skill（`se-agent-eval`）與 3 則 lesson（L0017–L0019）。
-- 3 條不納入（prompt injection 沒有失敗證據、權重最佳化不在範圍、Agora 專屬參數），理由寫在上表。
+Counted from the table above (20 rows):
 
-## 未驗證
+- 11 rows were already covered and changed nothing.
+- 3 rows strengthened the body of an existing skill (`se-technical-design` twice, `se-preflight` once). Descriptions did not change, so maintenance contract #8 is not affected.
+- 3 rows led to something new. Together with the L0018 above: 1 extended skill (`se-agent-eval`) and 3 lessons (L0017–L0019).
+- 3 rows were left out (no failure evidence for prompt injection, weight optimization out of scope, parameters specific to Agora), with reasons in the table.
 
-- `se-agent-eval` 的觸發率：`docs/eval/trigger-cases.md` F 組已寫好，還沒跑。
-- 外部條目的對照是讀文件做的，G 的內容以 2026-11-30 讀到的版本為準。
+## Not verified
+
+- The trigger rate of `se-agent-eval`: group F in `docs/eval/trigger-cases.md` is written but has not been run.
+- The comparison with external items was made by reading documents. For G, the version read on 2026-11-30 counts.

@@ -2,33 +2,33 @@
 id: L0018
 date: 2026-11-30
 outcome: useful
-tags: [環境, 子程序, 登入, 前置檢查]
+tags: [environment, child process, login, preflight]
 anchors:
   - skills/extended/se-preflight/SKILL.md
 supersedes:
 source: self-observed
 hits: 0
-generalizes_to: 任何從 agent session（Claude Code、Codex、IDE 擴充）裡啟動另一個 CLI、伺服器或評估執行器的情境
+generalizes_to: Starting another CLI, server or evaluation runner from inside any agent session (Claude Code, Codex, an IDE extension)
 validated:
 ---
 
-# 從 agent session 裡啟動的 CLI，會繼承宿主的環境與登入方式
+# A CLI started inside an agent session inherits the host's environment and login
 
-## 觸發情境
+## When this applies
 
-在 Claude Code 桌面 app 的對話裡，用腳本啟動 `claude -p` 跑評估，同時啟動一個會再呼叫 `claude` 的伺服器。
+In a conversation in the Claude Code desktop app, a script starts `claude -p` for an evaluation and also starts a server that calls `claude` again.
 
-## 領悟
+## Lesson
 
-第一輪 6 次全部失敗，錯誤都是 `Failed to authenticate: OAuth session expired`【已確認：評估結果與 `claude auth status` 的輸出】。原因疊了兩層：
+All 6 runs of the first round failed with `Failed to authenticate: OAuth session expired` [confirmed: evaluation results and the output of `claude auth status`]. Two causes were stacked:
 
-1. 子程序繼承了 app 給這個 session 的環境變數（`ANTHROPIC_BASE_URL`、一串 `CLAUDE_CODE_*`），CLI 改走宿主的登入方式。
-2. 真正的 CLI 登入也過期了；使用者在 app **內建的終端機**重新登入，畫面顯示成功，憑證檔裡的 token 卻是空的。改從一般 PowerShell 登入才存下來【已確認：憑證檔的修改時間與內容結構】。
+1. The child process inherited the environment variables the app had given this session (`ANTHROPIC_BASE_URL` and a series of `CLAUDE_CODE_*`), so the CLI used the host's way of logging in.
+2. The CLI's own login had expired too. The user logged in again in the app's **built-in terminal** and the screen reported success, but the token in the credentials file was empty. Only logging in from an ordinary PowerShell saved it [confirmed: modification time and structure of the credentials file].
 
-另一個工具沒登入時，系統會把工作交給另一家模型；那一家剛好額度用完，又被額度保護擋下——表面上看是「額度問題」，根因是登入。
+Another tool hands the work to a different vendor's model when it is not logged in. That vendor's quota happened to be used up, and the quota guard blocked it. On the surface it was a quota problem, and the root cause was the login.
 
-做法：探測與執行都在**清掉宿主變數後的環境**裡做（只保留一般終端機會有的變數）；長任務開跑前先跑一次 `auth status`，沒登入就不開始，不要跑完一整輪才發現。
+What to do: both probe and run in **an environment with the host's variables removed** (keeping only what an ordinary terminal would have). Before a long task, run `auth status` once and do not start without a login, instead of finding out after a whole round.
 
-## 失效條件
+## Invalid when
 
-宿主刻意把自己的登入提供給子程序（例如 SDK 明確支援的 host auth），而且你要的正是那個帳號時，不要清掉。
+The host deliberately offers its login to child processes (such as host auth that an SDK explicitly supports) and that is the account you want. Then do not remove the variables.

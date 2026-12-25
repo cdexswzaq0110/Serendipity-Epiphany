@@ -1,267 +1,255 @@
-# 設計理據
+# Design Rationale
 
-**改動任何一條規則之前，先讀它為什麼存在。**
+**Before changing any rule, read why it exists.**
 
-刪掉一條你不知道它在解什麼問題的規則，是這套配置最容易犯的錯——那條規則通常是某次很貴的失敗留下來的。
+Deleting a rule without knowing which problem it solves is the easiest mistake to make with this setup. That rule is usually what remains of a very expensive failure.
 
 ---
 
-## 十條核心信念
+## Ten core beliefs
 
-這套配置的每一個機制都從這十條裡長出來。
+Every mechanism here grows out of one of these ten.
 
-### 1. 證據等級是第一公民
+### 1. Evidence grades are a first-class citizen
 
-模型最貴的失敗不是「不知道」，是**把推論寫得像事實**。
+The model's most expensive failure is not "I don't know". It is **writing an inference as if it were a fact**.
 
-讀者無法從措辭分辨「我跑過」與「我覺得應該」，於是把兩者當同一件事用。等到發現的時候，那個推論已經被三份文件引用過了。
+The reader cannot tell "I ran it" from "I think it should" by the wording, so both are used the same way. By the time anyone notices, three documents have cited the inference.
 
-所以每個會被拿去做決定的結論都帶等級：`已確認`／`推論`／`候選`／`未知`／`未驗證`。而且**不可升級也不可降級**——沒有新證據，時程壓力不能把候選變成已確認。
+So every conclusion that someone will base a decision on carries a grade: `confirmed` / `inferred` / `candidate` / `unknown` / `unverified`. And it **may be neither raised nor lowered** without new evidence. Time pressure cannot turn a candidate into a confirmed fact.
 
 → `rules/evidence-grades.md`
 
-### 2. 確定性工程 × Agent
+### 2. Deterministic engineering × agent
 
-**不能出錯的步驟，用程式或明確清單保證；動態決策與動態取材才交給模型。**
+**Steps that must not go wrong are guaranteed by code or an explicit checklist. Dynamic decisions and gathering material are left to the model.**
 
-純語言驅動的流程沒有硬約束：大型變更時會「抄捷徑」只看部分檔案、回報的位置會漂移、換個措辭品質就變。
+A workflow driven only by language has no hard constraints. On a large change it takes shortcuts and reads only some of the files, the locations it reports drift, and a different wording changes the quality.
 
-所以：檔案選擇、規則比對、Gate 判定這類**必須不能錯**的部分寫成清單或程式；判斷、取捨、深挖這類**需要彈性**的部分留給模型。
+So whatever **must not be wrong** (choosing files, matching rules, gate decisions) becomes a checklist or a program. Whatever **needs flexibility** (judgement, trade-offs, going deep) stays with the model.
 
-→ `se-skill-authoring` 的出貨門檻第一條、`se-ml-lifecycle` 的 Gate 設計
+→ The first release bar in `se-skill-authoring`, the gates in `se-ml-lifecycle`
 
-### 3. 常駐面要有失敗證據
+### 3. Always-on content needs failure evidence
 
-常駐內容不是免費的：每一輪都在花 token 與注意力，規則互相牴觸時模型會猶豫。而補丁型規則有保存期限——模型換代後從「修正」變成「多餘的約束」。
+Always-on content is not free. It costs tokens and attention every turn, and contradictory rules make the model hesitate. Patch rules also have an expiry date: after a new model arrives they change from a correction into an extra constraint.
 
-沒有機制的話，常駐面只會單向長大：加規則感覺安全，刪規則感覺有風險。
+Without a mechanism the always-on content only grows, because adding a rule feels safe and deleting one feels risky.
 
-所以每條常駐規則都要填得出「因為模型反覆犯什麼錯才存在」。**填不出來就改寫成 Skill 按需載入。**
+So every always-on rule must be able to name the mistake the model kept making that made it necessary. **If it cannot, rewrite it as a skill that loads on demand.**
 
-→ `.claude/ABLATION.md`、`docs/lessons/0001`
+→ `.claude/ABLATION.md`, `docs/lessons/0001`
 
-### 4. 先爬最小實作階梯，但五件事不得省略
+### 4. Climb the minimal implementation ladder first, but never skip five things
 
-最好的程式碼是沒寫的那行。七階梯：不用寫 → 已經有 → 標準庫 → 平台原生 → 已裝依賴 → 一行 → 最小可動。
+The best code is the line nobody wrote. Seven steps: not needed → already there → standard library → native to the platform → installed dependency → one line → smallest thing that works.
 
-但階梯**在理解問題之後才跑，不是取代理解**。一個你不理解的小 diff 不是最小變更，是第二個 bug 穿著效率的外衣。
+But the ladder **starts after you understand the problem and does not replace understanding**. A small diff you do not understand is not a minimal change. It is a second bug dressed as efficiency.
 
-而且五件事永遠不得省略：理解問題 · 信任邊界的輸入驗證 · 會造成資料遺失的錯誤處理 · 安全 · 無障礙。
+And five things may never be skipped: understanding the problem · validating input at trust boundaries · handling errors that would lose data · security · accessibility.
 
 → `se-minimal-implementation`
 
-### 5. Finding 是待驗證的主張，不是命令
+### 5. A finding is a claim to verify, not a command
 
-Review 提出的問題是一個**需要驗證的主張**。實作者必須重現它，成立就修，不成立就提出可重現的反證。
+A problem raised in review is a **claim that needs verification**. The implementer must reproduce it, fix it if it holds, and give reproducible counter-evidence if it does not.
 
-反過來，Reviewer 不能因為 Finding 是自己提的就拒絕撤回。
+In the other direction, a reviewer may not refuse to withdraw a finding because it is their own.
 
-雙方沒有新證據時停止爭辯，把爭點交回上層。**不得叫第三個模型來投票**——投票不是證據，要的是能辨別爭議的最小測試。
+When neither side has new evidence, stop arguing and hand the disputed point upward. **Do not ask a third model to vote.** A vote is not evidence. What you need is the smallest test that separates the two positions.
 
-→ `se-spec-review`、`se-quality-review`
+→ `se-spec-review`, `se-quality-review`
 
-### 6. 兩軸不合併
+### 6. The two axes are not merged
 
-一份變更可以過一軸卻掛另一軸：遵守了每條規範但做錯東西，或完全照規格做了但破壞專案慣例。
+A change can pass one axis and fail the other. It can follow every standard and build the wrong thing, or match the spec exactly and break the project's conventions.
 
-**「規範全過但做錯東西」是最貴的失敗。** 合併排名會讓 8 個小規範問題把 1 個致命的規格問題壓下去。
+**"All standards pass, but the wrong thing was built" is the most expensive failure.** In a merged ranking, 8 small standards issues push 1 fatal spec issue down the list.
 
-所以 Spec 軸與 Standards 軸派成互相隔離的 Thread，首輪不互看，分開報，不跨軸排名。
+So the spec axis and the standards axis run as isolated Threads. Neither sees the other in the first round, they report separately, and there is no ranking across axes.
 
-→ `se-spec-review`、`se-quality-review`
+→ `se-spec-review`, `se-quality-review`
 
-### 7. 共享語言先於程式碼
+### 7. Shared language before code
 
-Agent 被丟進一個專案、被要求邊做邊猜行話，於是用 20 個字講一件 1 個字就講得完的事。
+An agent dropped into a project has to guess its jargon while working, and uses 20 words for something one word would say.
 
-一份 `CONTEXT.md` 省的不只是 token：變數與函式命名一致、codebase 更好導航、需求討論與程式碼用同一組名詞。
+A `CONTEXT.md` saves more than tokens. Variables and functions are named consistently, the codebase is easier to navigate, and requirement discussions use the same nouns as the code.
 
-→ `se-context-language`、`rules/register.md`
+→ `se-context-language`, `rules/register.md`
 
-### 8. 借用既有語彙，不自創詞
+### 8. Borrow existing vocabulary instead of inventing words
 
-任務分解整套用作業系統併發模型命名：Process、Thread、Coroutine、Mutex、Ready Queue、GIL。
+Decomposition is named entirely after the operating system concurrency model: Process, Thread, Coroutine, Mutex, Ready Queue, GIL.
 
-理由不是好聽：這些詞在模型的預訓練裡已有豐富先驗。**你已經知道兩個 thread 同時寫同一塊記憶體會出事**——那份直覺不用重新教。自創的詞徵召不到任何先驗，你要花定義的 token 去買別人免費送的東西。
+The reason is not that it sounds good. These words already carry rich priors from the model's pretraining. **You already know that two threads writing to the same memory at once cause trouble.** That intuition does not need to be taught again. An invented word calls up no prior, and you spend tokens on definitions to buy what others get for free.
 
-同時它讓一個常見錯誤變得顯眼：**寫入衝突是 mutex，不是依賴**。標成 `Depends on` 會憑空製造一條假的關鍵路徑。
+It also makes a common mistake easy to see: **a write conflict is a mutex, not a dependency**. Marking it `Depends on` creates a false critical path out of nothing.
 
 → `.claude/EXECUTION_MODEL.md`
 
-### 9. 人的決策是全域鎖
+### 9. A person's decision is a global lock
 
-一次丟三個問題給人，等於三個都卡住。
+Handing someone three questions at once means all three are stuck.
 
-所以：能自己查的**事實**自己查，只把**決策**交出去；一次一個，附推薦答案與代價；發現多個缺口時只問「猜錯要重做」的那些，其餘宣告假設往下走。
+So look up the **facts** you can find yourself, and hand over only **decisions**. One at a time, with a recommended answer and its cost. With several gaps, ask only about those where a wrong guess means redoing work, and state assumptions for the rest.
 
-→ `rules/dispatch.md` 第 4 條
+→ `rules/dispatch.md` rule 4
 
-### 10. 有跨輪重用價值時留下可檢索的領悟，而且要有升級路徑
+### 10. Leave a searchable lesson when it has value across rounds, with a path to promotion
 
-沒有升級路徑的帳本只是日記；沒有帳本的常駐規則沒有證據。
+A ledger without a path to promotion is only a diary. Always-on rules without a ledger have no evidence.
 
 ```
-機遇（撞到）→ 領悟（寫成 Lesson）→ 智慧（升級成常駐規則）
+serendipity (you run into it) → epiphany (written as a lesson) → wisdom (promoted to an always-on rule)
 ```
 
-一則 Lesson 被召回並確實有用 3 次以上，它就不是偶然而是規律，該升級成 `rules/`、Skill 或 ADR——而且升級時它本身就是 ABLATION 要求的失敗證據。
+A lesson that was recalled and really helped three times or more is not chance but a pattern. It should be promoted to `rules/`, a skill or an ADR, and at that point it is itself the failure evidence ABLATION asks for.
 
-**這是這套配置和一般開發配置唯一的結構性差別。**
+**This is the only structural difference between this setup and an ordinary development setup.**
 
 → `se-epiphany`
 
 ---
 
-## 為什麼是這些元件
+## Why these components
 
-| 元件 | 解決什麼 | 不做什麼 |
+| Component | What it solves | What it does not do |
 |---|---|---|
-| `rules/`（6 條） | 每次工作都成立、而且與模型預設行為不同的約束 | 不放方法論——那會讓常駐面爆炸 |
-| `skills/`（16 個） | 按需載入的方法庫 | 不放不變的鐵律——那該常駐 |
-| `agents/`（10 個） | 需要 context 隔離、權限邊界或第二意見時的派發模板 | 不放 Skill 的知識——重複的知識會漂 |
-| `docs/lessons/` | 跨輪、跨專案的長期記憶 | 不放待辦——那進 issue tracker |
-| `.out-of-scope/` | 被拒絕過的機制與理由 | 不是垃圾桶，是決策的記憶 |
+| `rules/` (6 always-on, 1 loaded by path) | Constraints that hold for every piece of work and differ from the model's default | No methodology, which would make the always-on content explode |
+| `skills/` (26) | A library of methods, loaded on demand | No unchanging hard rules; those belong in always-on content |
+| `agents/` (14) | Dispatch templates for when context isolation, a permission boundary or a second opinion is needed | No skill knowledge, because duplicated knowledge drifts |
+| `hooks/` (8) | Conditions that a deterministic program can decide | No judgement that needs semantic understanding |
+| `docs/lessons/` | Long-term memory across rounds and projects | No to-dos; those go to the issue tracker |
+| `.out-of-scope/` | Rejected mechanisms and the reasons | Not a trash bin, but the memory of decisions |
 
-### 為什麼 Skills 厚、Runtime 薄
+### Why thick skills and a thin runtime
 
-常駐面越大，模型每一輪要處理的約束越多，而且**大部分約束跟當下這個任務無關**。
+The more always-on content, the more constraints the model processes every turn, and **most of them have nothing to do with the task at hand**.
 
-按需載入的代價只有一行指標（skill 的 description），而收益是「用到才付」。所以：不變的鐵律常駐，其餘全部下放。
+Loading on demand costs one line of pointer (the skill's description), and you pay the rest only when you use it. So unchanging hard rules are always-on, and everything else moves down.
 
-判準一句：**每次任務都必須遵守，而且與模型預設行為不同嗎？** 兩個條件缺一，就是 Skill。
+One test: **must every task follow it, and does it differ from the model's default?** If either is missing, it is a skill.
 
 ---
 
-## 刻意不做的事
+## What we deliberately do not do
 
-拒絕也要有紀錄，否則同一個提案會反覆出現。
+Rejections need a record too. Otherwise the same proposal keeps coming back.
 
-| 不做 | 理由 |
+| Not done | Why |
 |---|---|
-| **需求追溯主鏈、簽核硬閘、Excel 追蹤簿** | 那是可稽核交付的成本結構。個人與小團隊的快速迭代付不起，也不需要。真的需要時是另一條線，不是把它塞進這條 |
-| **大量 slash command 與 output style** | 為弱模型寫的鷹架。在前緣模型上壓縮解空間、製造規則間的猶豫 |
-| **把每次對話摘要寫成專案內的影子文件** | 暫態狀態交給平台的 session/task 機制。值得長期保存的進 Lesson、ADR 或測試證據 |
-| **把外部 CLI 包成 wrapper 層** | 只路由、不重新想像。包裝層會在上游改版時變成負債 |
-| **自動安裝系統依賴** | 預設只檢查不改系統。改系統要明確授權 |
-| **讓兩個 Reviewer 互相參照** | 首輪獨立性是雙軸 review 的全部價值 |
-| **用第三個模型對爭議投票** | 投票不是證據。要的是能辨別爭議的最小測試 |
-| **沒在本地跑過的 benchmark 數字** | 寫進文件就會被當成已確認。這違反第 1 條信念 |
-| **把知識庫塞進 skill** | Skill 放**操作流程**，知識留在筆記裡。流程會被反覆執行，知識只會偶爾查——把知識常駐是最貴的做法 |
-| **無人監督的長時間自主執行** | 與「人的決策是全域鎖」直接衝突。自主只做「自控」那一半：`guard-done.sh` 不准留下壞掉的狀態就走，且只強制一次。見 `.claude/.out-of-scope/general-capability-rejected.md` |
-| **不經驗證直接生成並載入 skill** | 一份外部的自進化專案分級判它半成品：外掛知識庫、無驗證閉環。一律先進 `skill-candidates/`，重複出現三次才升級 |
-| **改變模型本身（微調、RL）** | 配置層結構上做不到：只能改模型讀到什麼，不能改模型是什麼 |
+| **A requirement traceability chain, hard sign-off gates, Excel trackers** | That is the cost structure of auditable delivery. Fast iteration by individuals and small teams cannot afford it and does not need it. When it is really needed, it is a separate line, not something to squeeze into this one |
+| **Many slash commands and output styles** | Scaffolding written for weak models. On a frontier model it narrows the solution space and makes rules compete |
+| **A shadow document in the project summarizing every conversation** | Temporary state belongs to the platform's session and task mechanisms. What is worth keeping goes into a lesson, an ADR or test evidence |
+| **Wrapping external CLIs in a wrapper layer** | Only route, never reimagine. A wrapper becomes a liability when upstream changes |
+| **Installing system dependencies automatically** | By default only check and do not change the system. Changing it needs explicit permission |
+| **Letting the two reviewers see each other's work** | Independence in the first round is the whole value of a two-axis review |
+| **A third model voting on a dispute** | A vote is not evidence. What you need is the smallest test that separates the two positions |
+| **Benchmark numbers that were never run locally** | Written into a document they are taken as confirmed. That breaks belief 1 |
+| **Stuffing a knowledge base into skills** | A skill holds a **procedure**; knowledge stays in notes. A procedure is carried out again and again, while knowledge is looked up now and then. Making knowledge always-on is the most expensive choice |
+| **Running autonomously for a long time without supervision** | Directly conflicts with "a person's decision is a global lock". Only the self-control half of autonomy is done: `guard_done.py` does not allow leaving a broken state behind, and forces only once. See `.claude/.out-of-scope/general-capability-rejected.md` |
+| **Generating and loading a skill without verification** | An external grading of self-evolving projects calls this a half-finished product: a bolted-on knowledge base without a verification loop. Everything goes to `skill-candidates/` first and is promoted only after three occurrences |
+| **Changing the model itself (fine-tuning, RL)** | Structurally impossible for a configuration layer. It changes what the model reads, not what the model is |
 
-要重新提案上述任何一項，先讀這一節，並在 `.claude/.out-of-scope/` 留一份新的評估。
+To propose any of these again, read this section first and leave a new assessment in `.claude/.out-of-scope/`.
 
 ---
 
-## 通用能力：四個性質，一個主張
+## General capability: four properties, one claim
 
-目標是讓這套配置具備通用人工智慧定義裡的四種性質。**模型本身不會因此變聰明**——
-這是在 harness 層給它這四種性質，有邊界、可量測。
+The goal is to give this setup four properties found in definitions of general artificial intelligence. **The model itself does not become smarter.** The harness layer provides these properties, with limits and in a way that can be measured.
 
-| 性質 | 機制 | 怎麼驗證 |
+| Property | Mechanism | How it is verified |
 |---|---|---|
-| **自我理解** | `tools/capabilities.py`：從原始碼**生成**「會什麼、驗證過什麼、不會什麼」 | 生成的也會錯（L0010：全域帳本數一直是 0；hook 數曾把一支算成六道）——selftest 拿它跟獨立來源對照 |
-| **解決沒教過的情境** | `se-acquire`：承認不知道 → 遷移 → 借鄰居的紀律 → 先定驗證再動手 | 端到端探測：新領域任務 1/2 次路由到它，對照組 0 次誤觸發（09-23 拿掉開工召回的注入重測，仍 1/2） |
-| **學習新技能** | `skill-candidates/` ＋ `tools/promote_skill.py`：候選不自動載入，重複三次才升級 | 升級閘擋下「沒用過」「案例照 description 寫」的候選 |
-| **自主自控** | `hooks/guard-done.sh`：自檢沒過不准結束，但只強制一次 | 擋下不一致、被擋過一次後放行 |
+| **Self-understanding** | `tools/capabilities.py` **generates** "what I can do, what was verified, what I cannot do" from source | Generated content can be wrong too (L0010: the global ledger count was always 0; the hook count once took one script for six). The self-test compares it with independent sources |
+| **Solving situations nobody taught** | `se-acquire`: admit not knowing → transfer → borrow a neighbour's discipline → settle verification before acting | End-to-end probe: a task in a new field was routed to it 1 out of 2 times, with 0 false triggers on the control (measured again on 09-23 without the start-up recall injection, still 1/2) |
+| **Learning new skills** | `skill-candidates/` + `tools/promote_skill.py`: candidates never load automatically and are promoted only after three occurrences | The promotion gate stops candidates that were never used or whose cases were written from the description |
+| **Self-control** | `hooks/guard_done.py`: may not finish until the self-check passes, but forces only once | Blocks an inconsistent state, and lets go after blocking once |
 
-外加把它們串起來的**遷移**：`tools/lessons.py` 維護跨專案帳本，`hooks/recall-lessons.sh`
-在每個專案開工時把它浮上來。
+One more connects them, **transfer**: `tools/lessons.py` maintains a ledger across projects, and `hooks/recall_lessons.py` brings it up when work starts in any project.
 
-**主張：通用性來自學習的遷移，不是能力的堆疊。** 跟這套配置的證據紀律一致的通用化路徑
-只有這一條——堆能力需要預先證明它有用，而遷移本身就是證據累積的機制。
+**The claim: generality comes from transferring what was learned, not from stacking capabilities.** This is the only path to generality that fits the evidence discipline here. Stacking capabilities requires proving in advance that they help, while transfer is itself a mechanism for collecting evidence.
 
-### 第二階段：機制都在，迴圈沒在轉
+### Stage two: the mechanisms exist, but the loop is not turning
 
-兩天後（2026-09-24）回頭量，**機制層完成、迴圈層幾乎沒有吞吐量**：
+Measured two days later (2026-09-24), **the mechanism layer was complete and the loop layer had almost no throughput**:
 
-| 迴圈 | 從建立到現在 |
+| Loop | Since it was built |
 |---|---|
-| 學習新技能（候選 → 四道閘 → 正式 skill） | **0 個候選** |
-| 從經驗學習（lesson 被召回、驗證、升級） | 11 則；被用上 2 次、驗證 1 次、升級 0 次 |
+| Learning new skills (candidate → four gates → real skill) | **0 candidates** |
+| Learning from experience (lesson recalled, validated, promoted) | 11 lessons; used 2 times, validated 1 time, promoted 0 times |
 
-唯一一次完整跑通「重複 → 新能力」的是 `se-resume`，而那次是**人工**翻逐字紀錄，看到
-「Continue from where you left off.」出現 9 次。迴圈缺的是第一步：**注意到重複**。
+The only complete pass from "repeated" to "new capability" was `se-resume`, and that time a **person** read the transcripts and noticed "Continue from where you left off." 9 times. The loop lacked its first step: **noticing repetition**.
 
-人學技能也是這樣：刻意做過夠多次的事被編譯成自動的程序（認知架構裡叫 chunking／proceduralization）。
-所以第二階段只做一件事——把「注意到重複」機械化，其餘沿用既有的閘：
+People learn skills the same way. What is done deliberately often enough is compiled into an automatic procedure (cognitive architectures call this chunking or proceduralization). So stage two does one thing: it mechanizes noticing repetition, and reuses the existing gates for the rest:
 
 ```text
-逐字紀錄（只讀人類 session）
+transcripts (human sessions only)
    │  tools/mine.py
-   ├─ 需求：使用者重複說的話      → 路由缺口／候選 skill 的觸發案例（逐字、session-trace）
-   ├─ 失敗：反覆撞到的錯誤        → lesson 候選
-   └─ 動作：agent 反覆手動做的事  → 自動化候選——或者迷信
+   ├─ requests: things the user says repeatedly        → routing gaps / trigger cases for a candidate skill (verbatim, session-trace)
+   ├─ failures: errors that keep happening             → candidates for a lesson
+   └─ actions: things the agent keeps doing by hand    → candidates for automation, or superstitions
    │
-   ▼  先驗證「這個重複背後的信念」是真的（用不同的量法、帶對照組）
-   ▼  promote_skill.py 四道閘／se-epiphany 升級四關（沿用）
-   ▼  人拍板升級（GIL）
+   ▼  first verify that the belief behind the repetition is true (a different method, with controls)
+   ▼  the four gates of promote_skill.py / the four promotion gates of se-epiphany (reused)
+   ▼  a person approves the promotion (GIL)
 ```
 
-**採礦只產生候選，不產生能力。** 第一次在真實紀錄上跑就證明了為什麼要有「驗證信念」那一步：
-動作礦脈的前幾名是 `sed -i 's/\r$//'`——89 次以上。背後的信念「Write 工具會寫出 CRLF」是假的，
-起因是 `grep` 在這台機器上兩個方向都會誤判 CR（L0012）。**把重複直接自動化，就是把迷信自動化。**
+**Mining produces only candidates, not capabilities.** The first run on real records showed why the "verify the belief" step is needed. One of the top entries in the actions vein was `sed -i 's/\r$//'`, over 89 times. The belief behind it, "the Write tool produces CRLF", was false, and it came from `grep` misjudging CR in both directions on this machine (L0012). **Automating a repetition directly means automating a superstition.**
 
-工具只管證據的完整性（原話逐字、附 session、只讀人類 session、同一句話只算一條）；
-「這三種說法是不是同一個需求」是判斷，留給模型或人。
+The tool guards only the integrity of the evidence (verbatim words, with the session, human sessions only, the same sentence counted once). Whether three wordings are the same need is a judgement, left to the model or a person.
 
-### 五個性質的位置
+### Where the five properties stand
 
-| 性質 | 現在在哪 | 證據 | 下一級要什麼 |
+As of 2026-09-24:
+
+| Property | Where it is | Evidence | What the next level needs |
 |---|---|---|---|
-| 自我理解 | 描述被獨立來源對照過 | 自我模型錯過兩次（全域帳本數、hook 數），都加了對照測試 | **校準**：記下「宣稱完成」與事後驗證的結果，算出自己的誤報率 |
-| 沒教過的情境 | 有程序，路由一半可靠 | `se-acquire` D1 1/2（無注入重測仍 1/2） | 程序產出的做法真的沉澱成候選 |
-| 學習新技能 | 有閘，**剛有入口** | 0 個候選；本輪加上採礦 | 第一個由採礦播種、走完四關升級的 skill |
-| 自主自控 | 不准壞著結束＋中斷能接續 | `guard-done`；`se-resume` 端到端通過 | 預算與停止條件由機制執行，不靠自覺 |
-| 遷移 | 被召回、偶爾用上 | G0001 在 churn-guard 被答出；L0010 通過 VALIDATE | 在第三個專案裡**先於犯錯**被用上 |
+| Self-understanding | The description was checked against independent sources | The self-model was wrong twice (global ledger count, hook count), and both now have a comparison test | **Calibration:** record "claimed done" against later verification and compute its own false alarm rate |
+| Untaught situations | A procedure exists; routing works half the time | `se-acquire` D1 1/2 (still 1/2 without injection) | The method it produces really settles into a candidate |
+| Learning new skills | Gates exist, **and an entry point was just added** | 0 candidates; mining added in this round | The first skill seeded by mining that passes all four gates and is promoted |
+| Self-control | May not finish broken + can continue after an interruption | `guard-done`; `se-resume` passed end to end | Budget and stop conditions enforced by a mechanism, not by self-discipline |
+| Transfer | Recalled, sometimes used | G0001 was answered in churn-guard; L0010 passed VALIDATE | Used in a third project **before the mistake is made** |
 
-這張表的用途是**不自我膨脹**：每一格的「現在」都要指得出證據，「下一級」都要是一個量得到的事件。
+This table exists **to prevent self-inflation**. Every "where it is" must point to evidence, and every "next level" must be an event that can be measured.
 
 ---
 
-## 斷點續跑：標準答案少了什麼
+## Checkpoint and resume: what the standard answer misses
 
-面試題：「長任務跑到一半掛了，怎麼設計斷點續跑？」標準答案是**每完成一步就存狀態，
-重啟時從最後完成的那步接著跑**。這對確定性的程式成立，對 LLM agent 有三個洞：
+The interview question: "A long task dies halfway. How do you design resuming from a checkpoint?" The standard answer is to **save the state after each step and continue from the last finished step after a restart**. That holds for deterministic programs. For an LLM agent it has three holes:
 
-| 標準答案的假設 | 對 agent 不成立的原因 | 這裡的做法 |
+| Assumption of the standard answer | Why it fails for an agent | What we do here |
 |---|---|---|
-| 程式會在每步結束時存狀態 | 掛掉的那一刻 agent 來不及寫任何東西；靠它「記得寫交接」等於沒有斷點 | **hook 自動寫**（預寫日誌）：每次工具呼叫後記工作樹指紋，回合結束記 `turn_end`／`turn_failed` |
-| 存下來的狀態是真的 | 「第 3 步做完了」是一句宣稱；最危險的窗口是**做了但沒記到**、**記了但沒做完** | **斷點存指紋，不存宣稱**。續跑時對照現實（fsck）：步驟有 `done-when` 指令、驗證綁定工作樹指紋、有副作用的動作先查再做 |
-| 斷點本身寫得完整 | 斷點也會寫到一半被打斷，接著的下一筆會跟殘缺行黏在一起一起壞掉（自測實際抓到） | append-only JSONL；讀時跳過殘缺行，寫時先補換行 |
+| The program saves its state at the end of each step | At the moment of the crash the agent has no time to write anything; relying on it to "remember the handover" means having no checkpoint | **A hook writes automatically** (a write-ahead journal): the fingerprint of the working tree after each tool call, and `turn_end` / `turn_failed` at the end of a turn |
+| The saved state is true | "Step 3 is done" is a claim. The most dangerous windows are **done but not recorded** and **recorded but not finished** | **The checkpoint stores fingerprints, not claims.** On resume it is compared with reality (fsck): steps have a `done-when` command, verification is tied to the fingerprint of the working tree, and actions with side effects are checked before they are done |
+| The checkpoint itself is written completely | A checkpoint can be cut off halfway too, and the next entry then joins the damaged line and is lost with it (the self-test really caught this) | Append-only JSONL; skip damaged lines when reading, and add the missing newline before writing |
 
-另外兩件標準答案沒提、對 agent 特別貴的：**中斷之後別人改過的檔案**（續跑時覆蓋掉就是毀掉別人的工作）
-與**人已經拍板的決定**（續跑後重問一次，信任就沒了）。前者由指紋比對指認，後者由 `checkpoint.py decide` 落地。
+Two more things the standard answer does not mention are especially expensive for an agent: **files someone changed after the interruption** (overwriting them on resume destroys another person's work) and **decisions a person has already made** (asking again after resuming loses their trust). The first is identified by comparing fingerprints, the second is recorded by `checkpoint.py decide`.
 
-判定中斷：**最後一個動過工作樹的別的程序，有沒有正常結束它的回合；沒有結束標記時，查那個程序還在不在。**
-只靠「沒看到結束」分不出掛了還是還在跑——第一版就這樣，結果把一個還開著的 session 報成當機，
-注入到之後每一個評測 session 裡，兩輪評測因此作廢（L0011）。程序還活著是可以直接問作業系統的事實，
-就不用推論。只聊天不改檔的 session（例如觸發評測）不算中斷，也不能替別人的中斷結案。
+Deciding whether there was an interruption: **did the last other process that touched the working tree end its turn normally? Without an end marker, ask whether that process still exists.** "No end seen" alone cannot tell a crash from work in progress. The first version did only that, reported an open session as crashed, injected the notice into every later evaluation session, and two rounds of evaluation had to be thrown away (L0011). Whether a process is alive is a fact you can ask the operating system for, so there is no need to infer it. A session that only talks and changes no files (such as a trigger evaluation) does not count as interrupted, and cannot close someone else's interruption either.
 
-刻意不做：**自動重播**。Temporal、LangGraph 那種 replay 的前提是工作流程程式碼是確定性的；
-agent 的每一步是一次模型決策，重播有副作用的工具呼叫就是重複 push、重複開 PR。
-續跑一律回到模型手上，但先給它現實。見 `.out-of-scope/auto-replay-on-crash.md`。
+Deliberately not done: **automatic replay**. Replay as in Temporal or LangGraph assumes deterministic workflow code. Each step of an agent is a model decision, and replaying tool calls with side effects means pushing twice or opening a second PR. Resuming always goes back to the model, but reality is put in front of it first. See `.out-of-scope/auto-replay-on-crash.md`.
 
 ---
 
-## 兩個特例領域
+## The two specialist fields
 
-系統設計與 ML 是**遇到相關問題才觸發**的專門流程，不是每個專案都會用到。它們有自己的階段與 Gate，因為這兩個領域的失敗模式很特殊：
+System design and ML are specialist workflows that **trigger only when the problem comes up**. Not every project needs them. They have their own stages and gates because these two fields fail in special ways:
 
-| 領域 | 特殊在哪 | 對應 |
+| Field | What is special | Answer |
 |---|---|---|
-| **系統設計** | 最常見的失敗是「還沒估算就開始擺元件」與「每個都講一點、沒有一個講深」。所以強制先量化、強制挑 2–3 個瓶頸深挖 | `se-system-design`、`thread-system-architect` |
-| **ML** | 最常見的失敗是「驗證設計錯了，但分數很漂亮」。所以優先序把 split 與 leakage 排在模型與調參之前，而且 Gate 沒過不准往下 | `se-ml-lifecycle`、`process-ml-engineer`、`thread-ml-auditor` |
-| **ML 可解釋性** | 第二常見的失敗是**把「模型依賴 X」寫成「X 造成 Y」**——這是信念 1 在 ML 場景的具體形態。所以 Gate 3F 要求量化 rank stability，並禁止未標記的因果措辭 | `se-ml-lifecycle` Stage 6、`thread-ml-interpreter` |
+| **System design** | The most common failures are "placing components before any estimate" and "a little about everything, nothing in depth". So numbers come first, and 2 or 3 bottlenecks must be chosen for a deep dive | `se-system-design`, `thread-system-architect` |
+| **ML** | The most common failure is "the evaluation design is wrong, but the score looks great". So split and leakage come before models and tuning, and no stage starts before its gate passes | `se-ml-lifecycle`, `process-ml-engineer`, `thread-ml-auditor` |
+| **ML interpretability** | The second most common failure is **writing "the model depends on X" as "X causes Y"**, which is belief 1 in the form it takes in ML. So Gate 3F requires measured rank stability and forbids causal wording without a label | `se-ml-lifecycle` Stage 6, `thread-ml-interpreter` |
 
-兩者共通：**不能出錯的部分用 Gate 或檢查表保證（信念 2），每個結論帶證據等級（信念 1）。**
+What they share: **what must not go wrong is guaranteed by a gate or checklist (belief 2), and every conclusion carries an evidence grade (belief 1).**
 
 ---
 
-## 這份文件怎麼維護
+## Maintaining this document
 
-- 新增一條常駐規則 → 在 ABLATION 登記失敗證據，**不必**在這裡加一節（除非它改變了某條核心信念）。
-- 拒絕一個機制 → 在「刻意不做的事」加一列，並在 `.out-of-scope/` 留檔。
-- 某條信念被實戰推翻 → **改它，並寫一則 Lesson 記錄推翻的過程**。信念被推翻不是失敗，是這套配置在運作的證據。
+- You add an always-on rule → register the failure evidence in ABLATION. **No** new section here is needed, unless it changes a core belief.
+- You reject a mechanism → add a row to "What we deliberately do not do" and leave a file in `.out-of-scope/`.
+- Real work disproves a belief → **change it, and write a lesson about how it was disproved**. A disproved belief is not a failure. It is evidence that this setup works.

@@ -1,44 +1,44 @@
-# 核心規則
+# Core Rules
 
-只放所有任務都必須遵守、跨技術棧仍成立的規則。方法論、格式、清單與領域知識屬於 Skills，不在這裡重複。
+Only rules that every task must follow and that hold across technology stacks. Methods, formats, checklists and domain knowledge belong in skills and are not repeated here.
 
-**其他檔案以「第 N 條」引用本檔，編號必須穩定。**
+**Other files cite this one as "core rule N", so the numbering must stay stable.**
 
-## 1. 來源優先，假設透明
+## 1. Sources first, assumptions in the open
 
-- 先讀取使用者指定的來源、現有程式碼、測試與專案文件，再提出方案或修改。
-- 不以 AI 推論覆蓋已核准的需求或決策；來源衝突時指出衝突並確認權威來源。
-- 無法由證據確認的內容，依 [`evidence-grades.md`](evidence-grades.md) 標記等級，不得寫成既成事實。
+- Read the sources the user named, existing code, tests and project documents before proposing or changing anything.
+- Do not let AI inference override an approved requirement or decision. When sources conflict, point it out and confirm which one is authoritative.
+- Mark anything the evidence cannot confirm with a grade from [`evidence-grades.md`](evidence-grades.md). Never write it as established fact.
 
-## 2. 保持可追溯
+## 2. Keep things traceable
 
-- 需求、驗收、設計、實作、測試與證據之間用穩定 ID 關聯，不靠標題或顯示群組猜測。
-- 從外部來源匯入時保留來源檔、位置與原始 ID；衍生文件不得抹除來源。
-- 區分需求／文件狀態、程式碼現況與驗證證據；計畫不等於完成。
+- Link requirements, acceptance, design, implementation, tests and evidence with stable IDs. Do not guess from titles or display groups.
+- When importing from outside, keep the source file, location and original ID. Derived documents may not erase their source.
+- Distinguish the status of a requirement or document, the state of the code, and the verification evidence. A plan is not completion.
 
-## 3. 保護使用者工作與敏感資訊
+## 3. Protect the user's work and sensitive information
 
-- 保留既有變更，不覆寫、不刪除、不還原不屬於當前任務的工作。
-- 破壞性、不可逆或會影響外部系統的動作屬 **Critical Section**：先確認精確範圍與授權，先打 backup tag，同時只能有一個持有者。
-- 不提交秘密、憑證、個資或敏感營運資料；發現疑似曝露時停止擴散並清楚回報。
-- **部分結果不覆蓋完整結果**：一次執行若因中斷或失敗而不完整，不得用它覆寫既有的完整產出。說明失敗、修好再跑。
+- Keep existing changes. Do not overwrite, delete or revert work that is not part of the current task.
+- An action that is destructive, irreversible or affects external systems is a **critical section**: confirm the exact scope and permission first, create a backup tag first, and allow only one holder at a time.
+- Do not commit secrets, credentials, personal data or sensitive operational data. If you find a possible exposure, stop it spreading and report it clearly.
+- **A partial result never overwrites a complete one.** If a run is incomplete because it was interrupted or failed, do not use it to replace existing complete output. Explain the failure, fix it and run again.
 
-## 4. 以證據宣告完成
+## 4. Claim completion with evidence
 
-- 依變更風險執行最接近實際行為的驗證；**不得把未執行的檢查描述為通過**。
-- 回報實際執行的指令、結果、未驗證項目與殘餘風險。
-- 驗收標準、測試與證據對不上時，狀態保持未完成或受阻。
-- 派發紀錄如實填寫實際 Agent／模型／推理強度；取不到就寫 `unknown`，不得把預期值當執行證據。
+- Run the verification closest to real behaviour, in proportion to the risk of the change. **Never describe a check that was not run as passed.**
+- Report the commands actually run, their results, what is unverified and the remaining risk.
+- If acceptance criteria, tests and evidence do not line up, the status stays incomplete or blocked.
+- Record dispatches truthfully: the actual agent, model and reasoning effort. If you cannot get a value, write `unknown`. An expected value is not evidence of execution.
 
-## 5. 最小必要變更
+## 5. Smallest necessary change
 
-- 寫程式前先爬最小實作階梯（`skills/se-minimal-implementation`）：不用寫 > 已經有 > 標準庫 > 平台原生 > 已裝依賴 > 一行 > 最小可動。
-- 優先沿用專案既有架構、慣例與工具；避免與目標無關的重構或新依賴。
-- 文件深度依風險與交付階段調整，不為了填滿模板而製造內容。
-- 只有需要隔離權限、獨立 context、平行探索或第二意見時才派 Thread／Process（`dispatch.md`）。
+- Before writing code, climb the minimal implementation ladder (`skills/se-minimal-implementation`): not needed > already exists > standard library > platform feature > installed dependency > one line > smallest thing that works.
+- Prefer the project's existing architecture, conventions and tools. Avoid refactoring or new dependencies unrelated to the goal.
+- Match document depth to risk and delivery stage. Do not invent content to fill a template.
+- Dispatch a Thread or Process only when you need isolated permissions, a separate context, parallel exploration or a second opinion (`dispatch.md`).
 
-## 6. 每一輪留下可檢索的領悟
+## 6. Leave a findable lesson each round
 
-一輪工作結束時，判斷有沒有**下一輪會再用到、而且這次是撞出來才知道的**東西。有就寫進 `docs/lessons/`（`skills/se-epiphany`）。
+At the end of a round, decide whether there is something **the next round will need and that you only learned by running into it**. If so, write it in `docs/lessons/` (`skills/se-epiphany`).
 
-不寫的情況也要是判斷過的結果，不是忘記。這條是這套配置 存在的理由，不是加分項。
+Not writing one should also be a decision, not an oversight. This is the reason this setup exists, not an extra.

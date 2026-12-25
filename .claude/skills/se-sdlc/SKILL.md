@@ -1,213 +1,213 @@
 ---
 name: se-sdlc
-description: 用十個角色分工推進一個完整專案——PM 定價值、UX/UI 定使用流程、SA 定業務規則、Architect 定系統演進、SD 定模組與接縫、DBA 定資料、Dev 實作、QA 雙軸驗收、DevOps 上線與監控，三道翻譯 Gate 不可跳過。當要從零啟動一個專案、要盤點目前缺哪個角色的產出、要決定某件事該由誰負責、或發現下游在自己補上游沒定義的東西時使用。
+description: Drives a complete project through ten roles. PM sets the value, UX/UI the user flow, SA the business rules, Architect the system's evolution, SD the modules and seams, DBA the data, Dev the implementation, QA a two-axis acceptance, and DevOps release and monitoring, with three translation gates that cannot be skipped. Use when starting a project from zero, when checking which role's output is missing, when deciding who should own something, or when downstream work is filling in what upstream never defined.
 metadata:
   tier: extended
 ---
 
-# SDLC — 十角色分工
+# SDLC: Ten Roles
 
-角色定義、層級與執行單位對照見 [`../../ROLE_MODEL.md`](../../ROLE_MODEL.md)。本檔是**操作程序**。
+Role definitions, levels and execution units are in [`../../ROLE_MODEL.md`](../../ROLE_MODEL.md). This file is the **operating procedure**.
 
-進入本 skill 時，你是 **Scheduler**，同時戴 **PM 與 SD** 兩頂帽子（那兩個角色的工作是跟人對話與確認，不是被派出去的計算）。
-
----
-
-## 核心：三道翻譯 Gate
-
-```
-L1 商業價值（PM）
-   ↓ Gate A  價值 → 行為：講得出使用者做了什麼、看到什麼
-L2 使用者與業務邏輯（UX / UI / SA）
-   ↓ Gate B  行為 → 結構：講得出系統怎麼判斷、資料怎麼存
-L2→L3 系統與資料（Architect / SD / DBA）
-   ↓ Gate C  結構 → 執行：講得出模組邊界、測試接縫、上線條件
-L3 代碼與機器（Dev / QA / DevOps）
-```
-
-**跳過任何一道，下游會自己補完——而補完的內容沒有人審過。**
-
-這是 `rules/register.md` 的落地：L1 與 L3 之間唯一合法的通道是 L2。**直接把商業目標丟給 Dev，等於要求他自己發明業務規則。**
+When you enter this skill you are the **Scheduler**, and you also wear the **PM and SD** hats. Those two roles talk and confirm with people; they are not computation to be sent out.
 
 ---
 
-## Phase 0 — 決定要跑哪幾個角色
+## The core: three translation gates
 
-**不是每個專案都要十個角色。** 雛型期跑完十個是最典型的過度治理。
+```
+L1 Business value (PM)
+   ↓ Gate A  value → behaviour: you can say what the user does and sees
+L2 Users and business logic (UX / UI / SA)
+   ↓ Gate B  behaviour → structure: you can say how the system decides and how data is stored
+L2→L3 System and data (Architect / SD / DBA)
+   ↓ Gate C  structure → execution: you can state module boundaries, test seams and release conditions
+L3 Code and machines (Dev / QA / DevOps)
+```
 
-先問一句，逐個角色套：
+**Skip any gate and downstream fills the gap by itself, with content nobody reviewed.**
 
-> **這個角色不做，會由誰、在什麼時候、用什麼代價補？**
+This is `rules/register.md` in practice: the only legitimate path between L1 and L3 goes through L2. **Handing a business goal straight to Dev is asking Dev to invent the business rules.**
 
-答得出「沒人、不用補」就跳過，並**在計畫裡明寫跳過了誰、為什麼**——不寫的話，下游會以為那份產出存在。
+---
 
-| 情境 | 至少要有 |
+## Phase 0: Decide which roles to run
+
+**Not every project needs ten roles.** Running all ten for a prototype is the classic case of over-governance.
+
+Ask one question for each role:
+
+> **If this role is skipped, who will make up for it, when, and at what cost?**
+
+If the answer is "nobody, and nobody needs to", skip it, and **write in the plan who was skipped and why**. Otherwise downstream assumes that output exists.
+
+| Situation | At least |
 |---|---|
-| 個人雛型、驗證想法 | PM ＋ Dev ＋ 一個可跑的檢查 |
-| 有人要接手 | ＋ SA ＋ SD ＋ QA |
-| 有使用者介面 | ＋ UX |
-| 有持久化資料 | ＋ DBA（**資料模型改起來最貴**） |
-| 要上線且要活著 | ＋ Architect ＋ DevOps |
+| Personal prototype, testing an idea | PM + Dev + one runnable check |
+| Someone else will take over | + SA + SD + QA |
+| It has a user interface | + UX |
+| It stores data | + DBA (**the data model is the most expensive thing to change**) |
+| It goes live and must stay up | + Architect + DevOps |
 
 ---
 
-## Phase 1 — PM：為什麼要做（Scheduler 戴帽子）
+## Phase 1: PM - why do this? (the Scheduler wears the hat)
 
-**這一層答不出來，後面九層都是在高速做錯的東西。**
+**If this level has no answer, the nine after it are building the wrong thing at high speed.**
 
 ```
-1 問題      誰的什麼痛點？現在他怎麼解決？
-2 價值      做完之後，什麼可觀察的事情會不同？
-3 成功條件  3–5 條可檢查的，不是「做得好」
-4 不做什麼  明確寫下 Out of Scope
-5 誰拍板    範圍與優先序由誰決定
+1 Problem      Whose pain? How do they deal with it today?
+2 Value        What observable thing is different once it is done?
+3 Success      3-5 checkable conditions, not "done well"
+4 Not doing    Write what is out of scope
+5 Who decides  Who sets scope and priority?
 ```
 
-答不出第 1 或第 2 題 → 載入 `se-clarify`。
-不確定值不值得投入 → 載入 `se-feasibility`。
+If question 1 or 2 has no answer, use `se-clarify`.
+If it is unclear whether it is worth the investment, use `se-feasibility`.
 
-**「不做什麼」最常被跳過，但它是後面所有角色的邊界。**
+**"Not doing" is skipped most often, yet it is the boundary for every later role.**
 
-### Gate A — 價值 → 行為
+### Gate A: value to behaviour
 
-過關條件：**講得出使用者實際做了什麼、看到什麼。**
+To pass: **you can say what the user actually does and sees.**
 
-- ❌「提升轉換率」— 這是價值，不是行為
-- ✅「使用者在結帳頁可以直接改數量，不用回購物車」
+- ❌ "Improve conversion": that is value, not behaviour.
+- ✅ "On the checkout page the user can change the quantity directly, without going back to the cart."
 
-講不出來就不要往下——UX 與 SA 會各自猜一套，而且猜的方向不同。
+If you cannot say it, do not continue. UX and SA will each guess, in different directions.
 
 ---
 
-## Phase 2 — 並行分析（Thread Pool）
+## Phase 2: Analysis in parallel
 
-UX、SA、DBA、DevOps 的分析**寫入範圍不相交**，可以同時派：
+The analyses by UX, SA, DBA and DevOps **do not write to the same places**, so they can run together:
 
 ```
 Fork → thread-ux · thread-sa · thread-dba · thread-devops → Barrier
 ```
 
-**Architect 必須在 Barrier 之後**——它要看齊四份分析才能做取捨。這是真依賴，不是鎖。
+**The Architect must come after the barrier,** because it needs all four analyses to weigh trade-offs. That is a real dependency, not a lock.
 
-| Thread | 產出 | 一句話判準 |
+| Thread | Output | Test in one sentence |
 |---|---|---|
-| `thread-ux` | 主要流程、關鍵路徑、**失敗與空狀態** | 使用者卡住的時候看到什麼 |
-| `thread-sa` | 規則表、判定條件、**例外與邊界** | 系統依什麼判斷，模糊地帶怎麼辦 |
-| `thread-dba` | 資料模型、索引、**遷移與一致性保護** | 一列代表什麼，什麼絕對不能違反 |
-| `thread-devops` | 部署方式、監控指標、**回滾路徑** | 壞掉的時候誰知道、怎麼退回去 |
+| `thread-ux` | Main flow, critical path, **failure and empty states** | What does the user see when stuck? |
+| `thread-sa` | Rule table, conditions, **exceptions and boundaries** | What does the system decide on, and what about the grey areas? |
+| `thread-dba` | Data model, indexes, **migration and consistency protection** | What does one row represent, and what must never be violated? |
+| `thread-devops` | Deployment, metrics, **rollback path** | When it breaks, who knows, and how do you go back? |
 
-**四個都要求交出「未決」與「假設」兩節**（`ROLE_MODEL.md` 的交接契約）。混在一起的話，下游會把假設當成已核准。
+**All four must hand over separate "Undecided" and "Assumptions" sections** (the handover contract in `ROLE_MODEL.md`). If they are mixed, downstream treats assumptions as approved.
 
-### Gate B — 行為 → 結構
+### Gate B: behaviour to structure
 
-過關條件：
+To pass:
 
-- [ ] 每條使用流程都有對應的業務規則，**沒有「這裡再看看」**
-- [ ] 每條不變量（invariant）都有資料層的保護機制
-- [ ] 失敗路徑與空狀態有明確定義，不是等 Dev 自己決定
-- [ ] 未決事項有指定的決定者與期限
-
----
-
-## Phase 3 — Architect：系統怎麼活下去
-
-收斂四份分析，產出架構決策。**完整九階段見 `se-system-design`**；本 skill 只要求三件產出：
-
-1. **第一個瓶頸假設**（一句話，先估數字再選架構）
-2. **每條 Invariant → 保護機制對照**
-3. **取捨總表**：決策／選擇／放棄了什麼／什麼情況要重評
-
-派 `thread-system-architect`，或在需求規模小時由 Scheduler 直接載入 `se-system-design` 走 Stage 0–2。
+- [ ] Every user flow has matching business rules, with **no "we'll see about this"**.
+- [ ] Every invariant has a protection in the data layer.
+- [ ] Failure paths and empty states are defined, not left for Dev to decide.
+- [ ] Every undecided item has a named decision-maker and a deadline.
 
 ---
 
-## Phase 4 — SD：模組怎麼長（Scheduler 戴帽子）
+## Phase 3: Architect - how does the system survive?
 
-載入 `se-design`。兩件不能跳過：
+Bring the four analyses together and produce architecture decisions. **The full nine stages are in `se-system-design`.** This skill needs only three outputs:
 
-| 步驟 | 規則 |
+1. **The first bottleneck hypothesis,** in one sentence. Estimate before choosing an architecture.
+2. **A table of each invariant and its protection.**
+3. **A trade-off table:** decision, choice, what was given up, when to reconsider.
+
+Send `thread-system-architect`, or, for a small requirement, let the Scheduler load `se-system-design` and do Stages 0-2 itself.
+
+---
+
+## Phase 4: SD - how do the modules grow? (the Scheduler wears the hat)
+
+Load `se-design`. Two things cannot be skipped:
+
+| Step | Rule |
 |---|---|
-| **定接縫** | 沿用既有 > 新開；用**能觀測到行為的最高**接縫；越少越好。**先跟人確認再寫第一個測試** |
-| **切片** | 縱切穿過所有層。四判準：完整、可獨立驗證、裝得進一個新 Process、接縫已定 |
+| **Set the seams** | Reuse before opening new ones. Use the **highest seam where the behaviour can be observed**. Fewer is better. **Confirm with a person before writing the first test** |
+| **Slice** | Cut vertically through every layer. Four criteria: complete, independently verifiable, fits in a fresh session, seams settled |
 
-**接縫必須跟人確認過。** 沒確認的接縫產出的是沒人要的測試。
+**The seams must be confirmed with a person.** Unconfirmed seams produce tests nobody wants.
 
-### Gate C — 結構 → 執行
+### Gate C: structure to execution
 
-過關條件：
+To pass:
 
-- [ ] 每個 Process 有交付成果、驗收條件、寫入鎖
-- [ ] 測試接縫已確認，不是「到時候再說」
-- [ ] `Depends on` 只含真依賴；寫入衝突標成 Mutex
-- [ ] 上線條件（DevOps 的產出）已知，不是等做完才想
+- [ ] Every Process has a deliverable, acceptance criteria and write locks.
+- [ ] Test seams are confirmed, not "we'll decide later".
+- [ ] `Depends on` contains only real dependencies; write conflicts are marked as a mutex.
+- [ ] Release conditions (from DevOps) are known now, not thought about after building.
 
-過關後交給 `se-scheduling` 建 Ready Queue 並派發。
+Then hand over to `se-scheduling` to build the ready queue and dispatch.
 
 ---
 
-## Phase 5 — Dev / QA / DevOps
+## Phase 5: Dev, QA, DevOps
 
-| 角色 | 執行單位 | 紀律 |
+| Role | Execution unit | Discipline |
 |---|---|---|
-| **Dev** | `process-worker` | 爬最小實作階梯；**不得自我核准**；凍結 Snapshot 後回報 |
-| **QA** | `thread-reviewer-spec` ＋ `thread-reviewer-standards` | 兩軸同時派、**首輪不互看**、分開報不排名 |
-| **DevOps** | `thread-devops` 複驗 | 監控、告警 owner、回滾**演練過**才算數 |
+| **Dev** | `process-worker` | Climbs the minimal implementation ladder. **May not approve its own work.** Freezes a snapshot, then reports |
+| **QA** | `thread-reviewer-spec` + `thread-reviewer-standards` | Both axes sent at the same time, **not reading each other in round one**, reported separately without ranking |
+| **DevOps** | `thread-devops` recheck | Monitoring, an alert owner, and a rollback that was **rehearsed** |
 
-**驗證必須碰到交付物本身**——跑真正的指令，讀真正的輸出。
+**Verification must touch the deliverable itself:** run the real command, read the real output.
 
 ---
 
-## Phase 6 — 回到 PM
+## Phase 6: Back to the PM
 
 ```mermaid
 flowchart LR
-    PM["PM<br/>為什麼要做"] --> UX["UX / UI / SA"]
+    PM["PM<br/>Why do this"] --> UX["UX / UI / SA"]
     UX --> ARCH["Architect / SD / DBA"]
     ARCH --> DEV["Dev / QA / DevOps"]
-    DEV -. "實際跑起來之後<br/>學到的東西" .-> PM
+    DEV -. "What was learned<br/>once it really ran" .-> PM
 ```
 
-上線不是終點。**回到 PM 檢查：當初的成功條件成立了嗎？**
+Going live is not the end. **Return to the PM and check: did the original success conditions come true?**
 
-- 成立 → 下一輪的範圍
-- 不成立 → 是價值判斷錯、行為定義錯，還是實作錯？**這個歸因決定下次哪一層要多花時間**
-- 有下一輪會再用到的領悟 → `se-epiphany` 留一則 Lesson
-
----
-
-## AI 時代的重點在哪一層
-
-**AI 大幅改變的只有 Dev 與 QA 兩層；其餘八層幾乎沒變，因為那些是「定義問題」與「控制複雜度」的工作。**
-
-實務結論不是「上游更輕鬆」，而是相反：
-
-| 變化 | 後果 |
-|---|---|
-| Dev 層變便宜 | 瓶頸移到「有沒有定義清楚」 |
-| 生成量變大 | 驗證成本上升，QA 兩軸更不能合併 |
-| 上游一錯 | **下游高速產出錯的東西** |
-
-**這不是 AI 取代下游，是上游的錯誤被放大得更快。** 三道翻譯 Gate 的價值因此變高，不是變低。
+- Yes: decide the next round's scope.
+- No: was the value judgement, the behaviour definition or the implementation wrong? **The answer decides which level needs more time next round.**
+- If there is something the next round will need, leave a lesson with `se-epiphany`.
 
 ---
 
-## 反模式
+## Where the weight sits in the age of AI
 
-| 反模式 | 改成 |
+**AI has greatly changed only two levels, Dev and QA. The other eight have hardly changed, because their work is defining the problem and controlling complexity.**
+
+In practice that does not make upstream easier. It does the opposite:
+
+| Change | Consequence |
 |---|---|
-| 直接從 PM 跳到 Dev | 至少補 SA（規則）與 SD（接縫），否則 Dev 在發明業務規則 |
-| 十個角色全跑一遍才開始 | Phase 0 逐個問「不做會由誰補」，跳過的要寫下來 |
-| UX 與 SA 串成 `Depends on` | 它們寫入範圍不相交，是 Thread Pool 不是依賴鏈 |
-| Architect 跟四份分析平行跑 | 它要看齊才能取捨，這是真依賴 |
-| 「未決」與「假設」寫在一起 | 分開。下游會把假設當成已核准 |
-| 上線就結束 | 回到 PM 檢查成功條件，並歸因到哪一層 |
-| 雛型期跑完整十角色 | `rules/thinking-boundary.md`：雛型期走 happy path |
+| Dev became cheap | The bottleneck moves to "was it clearly defined?" |
+| Much more is generated | Verification costs more, so QA's two axes matter even more |
+| Upstream makes one mistake | **Downstream produces the wrong thing at high speed** |
 
-## 完成條件
+**AI does not replace downstream. It amplifies upstream mistakes faster.** That makes the three translation gates more valuable, not less.
 
-- Phase 0 已決定跑哪幾個角色，**跳過的有寫下來與理由**。
-- 三道翻譯 Gate 逐一過關，沒有「下游自己補」的缺口。
-- 每個角色的交付都含**產出／未決／假設**三節。
-- 每條 Invariant 有對應的保護機制。
-- 接縫已跟人確認，切片通過四判準。
-- 回到 PM 檢查過成功條件；有下一輪會再用到的領悟時才留 Lesson。
+---
+
+## Anti-patterns
+
+| Anti-pattern | Instead |
+|---|---|
+| Jumping from PM to Dev | At least add SA (rules) and SD (seams), or Dev is inventing business rules |
+| Running all ten roles before starting | In Phase 0 ask who would make up for each one, and write down which were skipped |
+| Chaining UX and SA with `Depends on` | They do not write to the same places. They run in parallel |
+| Running the Architect alongside the four analyses | It needs all of them to weigh trade-offs. This is a real dependency |
+| Writing "Undecided" and "Assumptions" together | Separate them. Downstream will treat assumptions as approved |
+| Stopping at release | Return to the PM, check the success conditions, and attribute the result to a level |
+| Running all ten roles for a prototype | `rules/thinking-boundary.md`: a prototype follows the happy path |
+
+## Done when
+
+- Phase 0 decided which roles run, and **the skipped ones are written down with reasons**.
+- All three gates were passed, with no gap left for downstream to fill.
+- Every role's handover has **Output, Undecided and Assumptions**.
+- Every invariant has a matching protection.
+- The seams were confirmed with a person, and the slices pass the four criteria.
+- The PM's success conditions were checked at the end. A lesson was left only if the next round will need it.

@@ -1,39 +1,39 @@
-# 已拒絕的機制
+# Rejected Mechanisms
 
-維護契約第 5 條的落地處：**退役或否決一個機制時，在這裡留一檔**（概念、理由、先例）。重新提案前先讀它。
+This is where rule 5 of the maintenance contract is carried out: **when a mechanism is retired or rejected, leave a file here** (concept, reasons, precedent). Read it before proposing the idea again.
 
-## 為什麼要有這個目錄
+## Why this directory exists
 
-一個被拒絕過的想法會**反覆被重新提出**——尤其是那些聽起來很有道理的。沒有紀錄的話，每次都要重新論證一遍，而且有時候會論證出不同的結論。
+A rejected idea **keeps being proposed again**, especially one that sounds reasonable. Without a record it has to be argued from the start each time, sometimes with a different conclusion.
 
-這裡不是垃圾桶，是**決策的記憶**。
+This is not a trash can. It is the **memory of decisions**.
 
-## 格式
+## Format
 
-`<機制名>.md`：
+`<mechanism>.md`:
 
 ```markdown
-# <機制名>
+# <Mechanism>
 
-- **提案日期**：<YYYY-MM-DD>
-- **拒絕日期**：<YYYY-MM-DD>
-- **狀態**：已拒絕／已退役／條件性拒絕
+- **Proposed**: <YYYY-MM-DD>
+- **Rejected**: <YYYY-MM-DD>
+- **Status**: rejected / retired / conditionally rejected
 
-## 概念
-它是什麼、想解什麼問題。用提案者會認同的說法寫——**寫成稻草人就失去意義了**。
+## Concept
+What it is and which problem it wants to solve. Write it in words the proposer would agree with. **A straw man makes this file worthless.**
 
-## 為什麼拒絕
-具體理由。「感覺太複雜」不是理由；「它要求每次任務多花 N 步，而它解的問題在過去 M 輪出現 0 次」是。
+## Why it was rejected
+Specific reasons. "It feels too complex" is not a reason. "It adds N steps to every task, and the problem it solves occurred 0 times in the last M rounds" is.
 
-## 先例
-誰試過、結果如何。有的話附連結。
+## Precedent
+Who tried it and what happened, with a link if there is one.
 
-## 什麼情況下該重新考慮
-具體、可觀察的條件。填不出來的話，這是**永久拒絕**而不是條件性拒絕，明說。
+## When to reconsider
+A specific, observable condition. If you cannot fill this in, the rejection is **permanent**, not conditional. Say so.
 ```
 
-## 目前的紀錄
+## Current records
 
-建立這套配置時明確不採用的機制，理由記在 [`../../docs/DESIGN_RATIONALE.md`](../../docs/DESIGN_RATIONALE.md) 的「刻意不做的事」一節。
+Mechanisms deliberately not adopted when this setup was built, with the reasons, are in the section "What we deliberately do not do" in [`../../docs/DESIGN_RATIONALE.md`](../../docs/DESIGN_RATIONALE.md).
 
-**其中任何一項要重新提案，先讀那一節。** 之後每退役一個機制，在這個目錄新增一檔。
+**Read that section before proposing any of them again.** From then on, each retired mechanism gets a new file here.
